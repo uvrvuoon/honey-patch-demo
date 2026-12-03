@@ -1,16 +1,16 @@
 # -*- coding: utf-8 -*-
 """13주차 추가 검증 사례 — X-Forwarded-For 위조 / 같은 IP 동시 접속 / 공격 직후 정상 요청 (안지민).
 
-    python tests/test_xff_cases.py                  # 기본 실행
-    python tests/test_xff_cases.py --public-decoy   # data/decoy/public/report.txt 를 임시로 만들어
+    python cases/extra/test_xff_cases.py                  # 기본 실행
+    python cases/extra/test_xff_cases.py --public-decoy   # data/decoy/public/report.txt 를 임시로 만들어
                                                     # sticky 가 응답 내용까지 바꾸는지 확인 (끝나면 삭제)
 
 - 서버 ③만 대상 (X-Forwarded-For 는 서버 ③에서만 쓰임).
 - 시나리오마다 서버 ③을 빈 포트로 새로 띄워 공격자 기억을 비운 상태에서 시작한다.
-- 판정은 응답 내용(tests/test_cases.py 의 classify)과 logs/honeypatch.log 에 새로 생긴 줄(ip, event)로 한다.
+- 판정은 응답 내용(cases/fixed/test_cases.py 의 classify)과 logs/honeypatch.log 에 새로 생긴 줄(ip, event)로 한다.
 - 실행 전 logs/honeypatch.log 를 백업하고 끝나면 되돌린다.
 - 기대값(EXPECT)은 실행 전에 작성한 값이며, 실행 결과에 맞춰 고치지 않는다.
-- 고정 사례 3종(tests/test_cases.py)은 건드리지 않는다.
+- 고정 사례 3종(cases/fixed/test_cases.py)은 건드리지 않는다.
 """
 import argparse
 import json
@@ -22,7 +22,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "fixed"))  # cases/fixed/test_cases.py 재사용
 from test_cases import DATA, DECOY_LOG, RESULT_DIR, classify, free_port, start_server  # noqa: E402
 
 OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -256,7 +256,7 @@ def main():
 def save(results, conc, a):
     RESULT_DIR.mkdir(parents=True, exist_ok=True)
     name = "xff_results_public_decoy" if a.public_decoy else "xff_results"
-    cmd = "python tests/test_xff_cases.py" + (" --public-decoy" if a.public_decoy else "")
+    cmd = "python cases/extra/test_xff_cases.py" + (" --public-decoy" if a.public_decoy else "")
     md = ["# 추가 검증 사례 — XFF 위조 / 같은 IP 동시 접속 / 공격 직후 정상 요청 (서버 ③)", "",
           "- 실행 시각: %s" % time.strftime("%Y-%m-%d %H:%M:%S"),
           "- 실행 명령: `%s`" % cmd,
@@ -284,7 +284,7 @@ def save(results, conc, a):
         {"time": time.strftime("%Y-%m-%d %H:%M:%S"), "command": cmd,
          "scenarios": results, "concurrent": conc}, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8")
-    print("\n결과 저장: tests/results/%s.md, .json" % name)
+    print("\n결과 저장: results/%s.md, .json" % name)
 
 
 if __name__ == "__main__":

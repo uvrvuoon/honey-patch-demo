@@ -1,3 +1,8 @@
-requests
-pytest
-Faker
+# 추가로 설치할 패키지 없음 — 서버 ①②③, 비교 화면, cases/, experiments/ 모두 Python 3.7+ 표준 라이브러리만 사용.
+#
+# 예전 계획서에 있던 패키지는 지금 코드에서 쓰지 않는다:
+#   requests -> urllib(표준 라이브러리)로 대체
+#   pytest   -> 선택 사항. 설치했다면 `pytest cases/fixed/test_cases.py`로도 실행 가능
+#   Faker    -> data/decoy/secret/passwords.txt 를 처음 만들 때 한 번만 사용 (파일은 저장소에 이미 있음)
+#
+# 그래서 `pip install -r requirements.txt` 를 해도 아무것도 설치되지 않는다.

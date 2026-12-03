@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """고정 검증 사례 3종 자동 실행 · 서버 ①②③ 비교 (김진하).
 
-    python tests/test_cases.py                 # 서버 ①②③을 빈 포트로 직접 띄워 실행
-    python tests/test_cases.py --use-running   # 이미 켜 둔 8001/8002/8003 에 그대로 요청
-    python tests/test_cases.py --repeat 100    # 위반 사례 응답 시간 비교(① vs ③) 추가 실행
+    python cases/fixed/test_cases.py                 # 서버 ①②③을 빈 포트로 직접 띄워 실행
+    python cases/fixed/test_cases.py --use-running   # 이미 켜 둔 8001/8002/8003 에 그대로 요청
+    python cases/fixed/test_cases.py --repeat 100    # 위반 사례 응답 시간 비교(① vs ③) 추가 실행
 
 하는 일
   1. 11주차에 고정한 검증 사례 3종(정상/위반/경계)을 서버 ①②③에 같은 입력으로 보낸다.
@@ -32,11 +32,11 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]  # cases/fixed/ -> 저장소 맨 위
 SERVERS_DIR = ROOT / "servers"
 DATA = ROOT / "data"
 DECOY_LOG = ROOT / "logs" / "honeypatch.log"
-RESULT_DIR = ROOT / "tests" / "results"
+RESULT_DIR = ROOT / "results"
 
 # 정상 사용자와 공격자를 다른 IP로 흉내 낸다 (비교 화면 web/app.py 와 같은 값).
 # 서버 ③이 IP 단위로 공격자를 기억하므로, 이 구분이 없으면 공격 뒤의 정상 요청까지
@@ -341,7 +341,7 @@ def save_results(rows, failed, timing, path_md, path_json):
     path_md.parent.mkdir(parents=True, exist_ok=True)
     md = ["# 고정 검증 사례 3종 실행 결과 (서버 ①②③ 비교)", "",
           "- 실행 시각: %s" % time.strftime("%Y-%m-%d %H:%M:%S"),
-          "- 실행 명령: `python tests/test_cases.py`",
+          "- 실행 명령: `python cases/fixed/test_cases.py`",
           "- 판정 기준: 11주차 기대 결과표 (README 3-2) — 기대값은 결과에 맞춰 바꾸지 않음",
           "- 결과: **%d/%d 통과**" % (len(CASES) * 3 - failed, len(CASES) * 3), "",
           "| 사례 | 입력(file) | 보내는 사람 | ① 무방비 | ② 일반 패치 | ③ 허니패치 | 판정 |",
@@ -396,7 +396,7 @@ def main():
     p.add_argument("--s3", type=int, default=8003, help="--use-running 일 때 서버 ③ 포트")
     p.add_argument("--repeat", type=int, default=0, metavar="N",
                    help="위반 사례를 N회 반복해 응답 시간 비교 (0이면 생략)")
-    p.add_argument("--no-save", action="store_true", help="결과 파일(tests/results/)을 쓰지 않음")
+    p.add_argument("--no-save", action="store_true", help="결과 파일(results/)을 쓰지 않음")
     a = p.parse_args()
 
     servers = [dict(s) for s in SERVERS]
@@ -440,7 +440,7 @@ def main():
     return 1 if failed else 0
 
 
-# pytest 로도 실행할 수 있게 한 함수 (pytest tests/test_cases.py)
+# pytest 로도 실행할 수 있게 한 함수 (pytest cases/fixed/test_cases.py)
 def test_fixed_cases():
     servers, procs = [dict(s) for s in SERVERS], []
     try:

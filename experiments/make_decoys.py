@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """14주차 실험용 가짜 파일(미끼) 생성·삭제 (윤아란).
 
-    python tests/make_decoys.py --count 100    # 생성 파일을 정확히 100개로 맞춤
-    python tests/make_decoys.py --clean        # 생성 파일 모두 삭제
-    python tests/make_decoys.py --status       # 현재 생성 파일 수 확인
+    python experiments/make_decoys.py --count 100    # 생성 파일을 정확히 100개로 맞춤
+    python experiments/make_decoys.py --clean        # 생성 파일 모두 삭제
+    python experiments/make_decoys.py --status       # 현재 생성 파일 수 확인
 
 - 생성 위치: data/decoy/secret/gen_0001.txt ... (서버 ③의 기본 미끼 passwords.txt와 같은 폴더)
   → '미끼 폴더 안 파일 수'가 실험 변수가 되도록 같은 폴더에 만든다.

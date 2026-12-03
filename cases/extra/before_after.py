@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
 """수정된 버그를 같은 입력으로 수정 전·후 코드에 다시 보내 비교 (이수빈).
 
-    python tests/before_after.py                    # 등록된 버그 전부 (BUGS)
-    python tests/before_after.py --bug X4           # 하나만
-    python tests/before_after.py --with-fixed       # 끝에 고정 사례 3종(test_cases.py)도 다시 실행
-    python tests/before_after.py --with-fixed --label macos   # 결과를 before_after_macos.md 로 따로 저장
+    python cases/extra/before_after.py                    # 등록된 버그 전부 (BUGS)
+    python cases/extra/before_after.py --bug X4           # 하나만
+    python cases/extra/before_after.py --with-fixed       # 끝에 고정 사례 3종(test_cases.py)도 다시 실행
+    python cases/extra/before_after.py --with-fixed --label macos   # 결과를 before_after_macos.md 로 따로 저장
 
 하는 일
   1. 버그마다 '수정 전 커밋'의 servers/·data/ 를 임시 폴더에 꺼낸다 (git archive).
@@ -37,7 +37,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "fixed"))  # cases/fixed/test_cases.py 재사용
 from test_cases import RESULT_DIR, ROOT, classify, free_port  # noqa: E402
 
 OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -257,7 +257,7 @@ def main():
 
     fixed_cases = None
     if a.with_fixed:
-        out = subprocess.run([sys.executable, str(ROOT / "tests" / "test_cases.py"), "--no-save"],
+        out = subprocess.run([sys.executable, str(ROOT / "cases" / "fixed" / "test_cases.py"), "--no-save"],
                              cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
         last = [l for l in out.stdout.splitlines() if l.startswith("결과:")]
         fixed_cases = last[-1] if last else "실행 실패"
@@ -273,7 +273,7 @@ def save(report, fixed_cases, a):
     RESULT_DIR.mkdir(parents=True, exist_ok=True)
     md = ["# 수정된 버그 — 같은 입력으로 수정 전·후 재실행 (이수빈)", "",
           "- 실행 시각: %s" % time.strftime("%Y-%m-%d %H:%M:%S"),
-          "- 실행 명령: `python tests/before_after.py%s%s%s`" % (
+          "- 실행 명령: `python cases/extra/before_after.py%s%s%s`" % (
               "".join(" --bug %s" % b for b in (a.bug or [])),
               " --with-fixed" if fixed_cases else "", " --label %s" % a.label if a.label else ""),
           "- Python: %s / OS: %s" % (sys.version.split()[0], sys.platform)]
@@ -302,7 +302,7 @@ def save(report, fixed_cases, a):
     (RESULT_DIR / (name + ".json")).write_text(json.dumps(
         {"time": time.strftime("%Y-%m-%d %H:%M:%S"), "fixed_cases": fixed_cases, "bugs": report},
         ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print("결과 저장: tests/results/%s.md, .json" % name)
+    print("결과 저장: results/%s.md, .json" % name)
 
 
 if __name__ == "__main__":
