@@ -5,11 +5,11 @@
     경로 구분자(`..\\`), URL 인코딩(1회·2회·대문자 16진수), 대소문자,
     절대 경로, 빈 값, 널 바이트, 경로 중간의 `..`
 
-    python tests/test_encoding_cases.py              # 서버 ①②③을 직접 띄워 실행
-    python tests/test_encoding_cases.py --use-running --s1 8001 --s2 8002 --s3 8003
+    python cases/extra/test_encoding_cases.py              # 서버 ①②③을 직접 띄워 실행
+    python cases/extra/test_encoding_cases.py --use-running --s1 8001 --s2 8002 --s3 8003
 
 규칙
-- 11주차 고정 사례 3종(tests/test_cases.py)은 건드리지 않는다. 추가 사례는 이 파일로 분리한다.
+- 11주차 고정 사례 3종(cases/fixed/test_cases.py)은 건드리지 않는다. 추가 사례는 이 파일로 분리한다.
 - 기대값(EXPECT)은 실행 전에 작성했고, 실행 결과에 맞춰 고치지 않는다.
 - 기대값은 README 6절 명세(② 실제 경로가 public 밖이면 403 / ③ public 밖이면 미끼 파일,
   없으면 404)와 "정상 사용자는 막히면 안 된다"를 기준으로 쓴다.
@@ -20,7 +20,7 @@ OS 의존성 (기대값을 실행 환경에 따라 나누는 이유 — 실행 �
   → 두 속성을 실행 시작 때 확인해서 그 조합에 해당하는 기대값을 쓴다.
     결과에 맞춰 고르는 것이 아니라, 환경 속성으로 미리 갈라 둔 표를 고르는 것이다.
 
-판정 재사용: 응답 내용 판정(classify)과 서버 실행은 tests/test_cases.py 것을 그대로 쓴다.
+판정 재사용: 응답 내용 판정(classify)과 서버 실행은 cases/fixed/test_cases.py 것을 그대로 쓴다.
 표준 라이브러리만 사용한다.
 """
 import argparse
@@ -29,12 +29,13 @@ import os
 import subprocess
 import sys
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "fixed"))  # cases/fixed/test_cases.py 재사용
 from test_cases import (  # noqa: E402
     CLIENT_IPS, DATA, DECOY_LOG, RESULT_DIR, ROOT, SERVERS, VERDICT_LABEL,
     classify, free_port, pad, start_server, write_lf,
@@ -272,10 +273,22 @@ def git_info():
     return head + (" (servers/·data/ 수정됨)" if dirty else "")
 
 
+def mask_repo(text):
+    """E5(절대 경로)의 저장소 위치에는 PC 사용자 이름이 들어가므로, 결과 파일에는 <REPO>로 가려 적는다.
+    실제로 서버에 보내는 값은 바꾸지 않는다 (저장할 때만 가림)."""
+    root = str(ROOT.resolve())
+    forms = set()
+    for r in {root, unicodedata.normalize("NFC", root), unicodedata.normalize("NFD", root)}:
+        forms |= {r, json.dumps(r, ensure_ascii=False)[1:-1], urllib.parse.quote(r, safe="")}
+    for f in sorted(forms, key=len, reverse=True):
+        text = text.replace(f, "<REPO>")
+    return text
+
+
 def save(rows, failed, md_path, json_path, fresh):
     md_path.parent.mkdir(parents=True, exist_ok=True)
     env = ("| 항목 | 값 |\n|---|---|\n"
-           "| 실행 시각 | %s |\n| 실행 명령 | `python tests/test_encoding_cases.py%s` |\n"
+           "| 실행 시각 | %s |\n| 실행 명령 | `python cases/extra/test_encoding_cases.py%s` |\n"
            "| 실행 모드 | %s |\n"
            "| OS | %s |\n| Python | %s |\n| 커밋 | %s |\n"
            "| `\\\\`가 경로 구분자 | %s |\n| 파일 시스템 대소문자 구분 | %s |\n"
@@ -290,7 +303,7 @@ def save(rows, failed, md_path, json_path, fresh):
     md = ["# 추가 검증 사례 — 표기 변형 입력 (서버 ①②③ 비교, 김진하)", "", env,
           "- 기대값은 실행 전에 작성했고 결과에 맞춰 바꾸지 않았다.",
           "- 기대값은 실행 환경 속성(위 두 줄)에 따라 미리 갈라 둔 표에서 고른다.",
-          "- 11주차 고정 사례 3종은 `tests/test_cases.py` 에 그대로 두고 건드리지 않았다.",
+          "- 11주차 고정 사례 3종은 `cases/fixed/test_cases.py` 에 그대로 두고 건드리지 않았다.",
           "- 결과: **%d/%d 기대와 일치**" % (total - failed, total), "",
           "| 번호 | 입력 (`file=`) | 노림수 | 보내는 사람 | ① 무방비 | ② 일반 패치 | ③ 허니패치 | 결과 |",
           "|---|---|---|---|---|---|---|---|"]
@@ -321,14 +334,14 @@ def save(rows, failed, md_path, json_path, fresh):
         md.append("없음. 위 입력들에서는 표기를 바꿔도 ①②③의 판정이 실행 전 기대와 같았다. "
                   "(시험한 입력과 근거는 위 표)")
 
-    write_lf(md_path, "\n".join(md) + "\n")
-    write_lf(json_path, json.dumps(
+    write_lf(md_path, mask_repo("\n".join(md) + "\n"))
+    write_lf(json_path, mask_repo(json.dumps(
         {"time": time.strftime("%Y-%m-%d %H:%M:%S"), "platform": sys.platform,
          "python": sys.version.split()[0], "commit": git_info(),
          "backslash_is_sep": BACKSLASH_IS_SEP, "case_insensitive": CASE_INSENSITIVE,
          "failed": failed, "total": total,
          "expect": {k: {str(i): v for i, v in d.items()} for k, d in EXPECT.items()},
-         "cases": rows}, ensure_ascii=False, indent=2) + "\n")
+         "cases": rows}, ensure_ascii=False, indent=2) + "\n"))
 
 
 def main():

@@ -1,16 +1,16 @@
 # -*- coding: utf-8 -*-
 """13주차 추가 검증 사례 — 같은 공격 반복 / 미끼 없는 파일 공격 / 서버 ③ 재시작 후 상태 (이수빈).
 
-    python tests/test_repeat_restart_cases.py            # 기본 실행 (반복 20회, 동시 30건)
-    python tests/test_repeat_restart_cases.py --repeat 50 --burst 50
+    python cases/extra/test_repeat_restart_cases.py            # 기본 실행 (반복 20회, 동시 30건)
+    python cases/extra/test_repeat_restart_cases.py --repeat 50 --burst 50
 
 - 시나리오마다 서버(①②③)를 빈 포트로 새로 띄워 공격자 기억이 빈 상태에서 시작한다.
-- 판정은 응답 내용(tests/test_cases.py 의 classify)과 logs/honeypatch.log 에 새로 생긴 줄로 한다.
+- 판정은 응답 내용(cases/fixed/test_cases.py 의 classify)과 logs/honeypatch.log 에 새로 생긴 줄로 한다.
 - 실행 전 logs/honeypatch.log 를 백업하고 끝나면 되돌린다.
 - 기대값(각 시나리오의 expect)은 실행 전에 README 6·8절 명세 기준으로 작성했고,
   실행 결과에 맞춰 고치지 않는다. 명세와 허니패치 목표(공격이 성공한 것처럼 보임)가
   서로 다른 곳은 'note'에 따로 적었다.
-- 고정 사례 3종(tests/test_cases.py)과 지민 사례(tests/test_xff_cases.py)는 건드리지 않는다.
+- 고정 사례 3종(cases/fixed/test_cases.py)과 지민 사례(cases/extra/test_xff_cases.py)는 건드리지 않는다.
 """
 import argparse
 import json
@@ -23,7 +23,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "fixed"))  # cases/fixed/test_cases.py 재사용
 from test_cases import DATA, DECOY_LOG, RESULT_DIR, ROOT, classify, free_port, start_server  # noqa: E402
 
 OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -372,7 +372,7 @@ def _fmt(d):
 
 def save(results, a, secret_total):
     RESULT_DIR.mkdir(parents=True, exist_ok=True)
-    cmd = "python tests/test_repeat_restart_cases.py --repeat %d --burst %d" % (a.repeat, a.burst)
+    cmd = "python cases/extra/test_repeat_restart_cases.py --repeat %d --burst %d" % (a.repeat, a.burst)
     md = ["# 추가 검증 사례 — 같은 공격 반복 / 미끼 없는 파일 공격 / 서버 ③ 재시작 (이수빈)", "",
           "- 실행 시각: %s" % time.strftime("%Y-%m-%d %H:%M:%S"),
           "- 실행 명령: `%s`" % cmd,
@@ -395,7 +395,7 @@ def save(results, a, secret_total):
         {"time": time.strftime("%Y-%m-%d %H:%M:%S"), "command": cmd,
          "python": sys.version.split()[0], "os": sys.platform,
          "scenarios": results}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print("결과 저장: tests/results/repeat_restart_results.md, .json")
+    print("결과 저장: results/repeat_restart_results.md, .json")
 
 
 if __name__ == "__main__":

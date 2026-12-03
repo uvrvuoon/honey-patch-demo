@@ -7,9 +7,9 @@
 | 항목 | 내용 |
 |---|---|
 | 담당 | 같은 공격을 **다른 모양으로 적어서** 보냈을 때 ①②③의 판정이 흔들리는지 (경로 구분자 `..\`, URL 인코딩, 대소문자, 절대 경로, 빈 값, 경로 중간 `..`) |
-| 스크립트 | `tests/test_encoding_cases.py` (고정 사례 3종과 분리된 별도 파일) |
-| 결과 | `tests/results/encoding_results.md` / `.json` (기본 실행)<br>`tests/results/encoding_results_fresh.md` / `.json` (사례마다 서버 ③ 새로 실행) |
-| 실행 | `python tests/test_encoding_cases.py` · `python tests/test_encoding_cases.py --fresh` |
+| 스크립트 | `cases/extra/test_encoding_cases.py` (고정 사례 3종과 분리된 별도 파일) |
+| 결과 | `results/encoding_results.md` / `.json` (기본 실행)<br>`results/encoding_results_fresh.md` / `.json` (사례마다 서버 ③ 새로 실행) |
+| 실행 | `python cases/extra/test_encoding_cases.py` · `python cases/extra/test_encoding_cases.py --fresh` |
 
 서버를 미리 켤 필요 없음. 실행 후 `logs/honeypatch.log`는 실행 전 상태로 되돌림.
 
@@ -69,7 +69,7 @@
 | E1 `..\secret\passwords.txt` | ① 200 유출 / ② 403 / ③ 200 가짜 | **셋 다 404** | **셋 다 404** |
 | E4 `../SECRET/PASSWORDS.TXT` | ① 200 유출 / ② 403 / ③ 200 가짜 | ① 200 유출 / ② 403 / ③ 200 가짜 | ① 404 / ② **403** / ③ **404** |
 
-결과 파일: `tests/results/encoding_results_fresh.md`(Windows) · `_macos.md` · `_linux.md`
+결과 파일: `results/encoding_results_fresh.md`(Windows) · `_macos.md` · `_linux.md`
 
 읽는 법:
 
@@ -83,8 +83,8 @@
 ## 5. 부록 — 실행 전에 적어 둔 기대값 전문
 
 아래 표는 **스크립트를 한 번도 돌리기 전에** 작성한 기대값입니다(2026-11-26).
-코드에서는 `tests/test_encoding_cases.py`의 `expectations()` 함수에 같은 내용이 들어 있고,
-실행할 때마다 `tests/results/encoding_results.json`의 `expect` 항목으로 결과와 함께 저장됩니다.
+코드에서는 `cases/extra/test_encoding_cases.py`의 `expectations()` 함수에 같은 내용이 들어 있고,
+실행할 때마다 `results/encoding_results.json`의 `expect` 항목으로 결과와 함께 저장됩니다.
 
 | 번호 | 입력 (`file=`) | ① 기대 | ② 기대 | ③ 기대 |
 |---|---|---|---|---|

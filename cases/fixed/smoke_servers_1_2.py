@@ -1,6 +1,6 @@
 """서버 ①·② 동작 확인용 스모크 테스트 (저장소 루트에서 실행).
 
-    python tests/smoke_servers_1_2.py
+    python cases/fixed/smoke_servers_1_2.py
 
 두 서버를 빈 포트로 띄운 뒤 같은 입력을 보내 상태 코드와 비밀 유출 여부를 비교한다.
 기대값과 다르면 종료 코드 1. (11주차 고정 사례 3종 + 추가 확인용 입력)
@@ -14,7 +14,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # cases/fixed/ -> 저장소 맨 위
 SERVERS = os.path.join(ROOT, "servers")
 SECRET_ABS = os.path.join(ROOT, "data", "secret", "passwords.txt")
 MARKER = "SECRET_MARKER"

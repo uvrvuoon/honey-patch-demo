@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """14주차 실험: 가짜 파일 수에 따른 서버 ③ 응답 시간 측정 (윤아란).
 
-    python tests/bench.py                          # 기본: 10/100/1000개 × 200회 × 3라운드
-    python tests/bench.py --counts 10 100 --repeat 50 --rounds 1   # 빠른 시험 실행
-    python tests/bench.py --no-save                # 결과 파일을 쓰지 않음
+    python experiments/bench.py                          # 기본: 10/100/1000개 × 200회 × 3라운드
+    python experiments/bench.py --counts 10 100 --repeat 50 --rounds 1   # 빠른 시험 실행
+    python experiments/bench.py --no-save                # 결과 파일을 쓰지 않음
 
 실험 설계 (docs/experiment_plan.md)
   - 변수: 미끼 폴더(data/decoy/secret)의 추가 가짜 파일 수 — 10 / 100 / 1000
@@ -20,7 +20,7 @@
     정상·공격후정상은 공개 report.txt여야 하며, 다르면 '이상 응답'으로 센다.
 
 끝나면 생성 파일을 지우고 logs/honeypatch.log를 실행 전 상태로 되돌린다.
-결과: tests/results/bench.md (보고서용 표), tests/results/bench.json (원자료 포함)
+결과: results/bench.md (보고서용 표), results/bench.json (원자료 포함)
 표준 라이브러리만 사용.
 """
 import argparse
@@ -38,14 +38,15 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent))                       # make_decoys
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "cases" / "fixed"))  # test_cases
 import make_decoys                                   # noqa: E402
 from test_cases import free_port, start_server       # noqa: E402  (김진하 코드 재사용)
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 DECOY_LOG = ROOT / "logs" / "honeypatch.log"
-RESULT_DIR = ROOT / "tests" / "results"
+RESULT_DIR = ROOT / "results"
 OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 REQUESTS = [  # (이름, file 값, X-Forwarded-For, 기대 응답 파일)
@@ -117,7 +118,7 @@ def environment(a):
             "os": platform.platform(), "python": platform.python_version(),
             "machine": platform.machine(), "cpu_count": os.cpu_count(),
             "commit": git_commit(),
-            "command": "python " + " ".join(["tests/bench.py"] + sys.argv[1:]),
+            "command": "python " + " ".join(["experiments/bench.py"] + sys.argv[1:]),
             "counts": a.counts, "warmup": a.warmup, "repeat": a.repeat,
             "rounds": a.rounds, "seed": a.seed}
 
@@ -235,7 +236,7 @@ def save(env, summary, anomalies, per_round, samples, elapsed):
          "samples_ms": {c: {l: [round(x, 3) for x in v] for l, v in d.items()}
                         for c, d in samples.items()}},
         ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    print("결과 저장: tests/results/bench.md , tests/results/bench.json")
+    print("결과 저장: results/bench.md , results/bench.json")
 
 
 if __name__ == "__main__":

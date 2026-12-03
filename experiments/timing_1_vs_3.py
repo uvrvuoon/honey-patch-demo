@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """13주차: 서버 ①(무방비)과 ③(허니패치)의 응답 시간 차이 (이수빈).
 
-    python tests/timing_1_vs_3.py                      # 기본: 200회 × 3라운드, 워밍업 5회
-    python tests/timing_1_vs_3.py --repeat 50 --rounds 1   # 빠른 시험 실행
+    python experiments/timing_1_vs_3.py                      # 기본: 200회 × 3라운드, 워밍업 5회
+    python experiments/timing_1_vs_3.py --repeat 50 --rounds 1   # 빠른 시험 실행
 
 질문: 공격자가 응답 시간만 보고 ③(허니패치)을 ①(무방비)과 구분할 수 있는가?
       (원논문 7절: 응답 시간은 허니패치가 들키는 경로. 원논문은 공격 요청에 약 0.25초 지연)
@@ -25,7 +25,7 @@
   (③ 공격이 ① 공격보다 '항상' 느린지, 즉 차이가 라운드 간 흔들림보다 큰지는 기대값 없이 관찰만 함)
 
 끝나면 logs/honeypatch.log 를 실행 전 상태로 되돌린다.
-결과: tests/results/timing_1_vs_3.md, tests/results/timing_1_vs_3.json
+결과: results/timing_1_vs_3.md, results/timing_1_vs_3.json
 """
 import argparse
 import json
@@ -40,7 +40,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "cases" / "fixed"))  # test_cases 재사용
 from test_cases import DECOY_LOG, RESULT_DIR, ROOT, classify, free_port, start_server  # noqa: E402
 
 OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -170,7 +170,7 @@ def main():
     if not a.no_save:
         cond = {"time": time.strftime("%Y-%m-%d %H:%M:%S"), "os": platform.platform(),
                 "python": sys.version.split()[0], "commit": commit(),
-                "command": "python tests/timing_1_vs_3.py --repeat %d --rounds %d --warmup %d"
+                "command": "python experiments/timing_1_vs_3.py --repeat %d --rounds %d --warmup %d"
                            % (a.repeat, a.rounds, a.warmup)}
         save(cond, total, per_round, anomalies, diffs, diffs_in3, swing, overall_diff,
              e1, e2, always_slower, beyond_swing)
@@ -212,7 +212,7 @@ def save(cond, total, per_round, anomalies, diffs, diffs_in3, swing, overall_dif
          "round_swing": swing, "overall_diff": overall_diff,
          "E1": e1, "E2": e2, "always_slower": always_slower, "beyond_swing": beyond_swing},
         ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print("결과 저장: tests/results/timing_1_vs_3.md, .json")
+    print("결과 저장: results/timing_1_vs_3.md, .json")
 
 
 if __name__ == "__main__":

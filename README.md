@@ -12,6 +12,15 @@
 | ③ 허니패치 | 200 성공처럼 보이지만 **내용은 전부 가짜**, 공격자 기억·기록 | `servers/honeypatch_server.py` | 8003 | 안지민 |
 | 비교 화면 | 세 서버에 같은 요청을 보내고 결과를 나란히 표시 | `web/app.py`, `web/index.html` | 8000 | 이수빈 |
 
+| 폴더 | 들어 있는 것 |
+|---|---|
+| `servers/`, `web/`, `data/` | 구현 (서버 ①②③, 비교 화면, 공개·비밀·가짜 파일) |
+| `cases/fixed/` | 11주차 **고정 사례 3종**(정상·위반·경계) 자동 실행 |
+| `cases/extra/` | 13주차 **추가 사례**(XFF 위조, 반복·재시작, 표기 변형)와 고친 버그 수정 전·후 재실행 |
+| `experiments/` | 실험 1(①③ 응답 시간), 실험 2(가짜 파일 수에 따른 응답 시간) |
+| `results/` | 위 스크립트들의 실행 결과 원본 (`.md` 표 + `.json` 원자료). 파일별 설명은 [`results/README.md`](results/README.md) |
+| `docs/` | 실험 계획, 13주차 사례 정리, AI 사용 기록 |
+
 ---
 
 ## 1. 실행 환경
@@ -30,6 +39,8 @@
 |---|---|---|
 | macOS / Linux | `python3` | `python3 --version` |
 | Windows | `py` 또는 `python` | `py --version` |
+
+- 아래 명령은 모두 `python3`로 적었습니다. **Windows에서는 `python3`를 `py`로 바꿔 입력하세요.** Windows의 `python3`는 Microsoft Store 설치 안내만 띄우고 아무것도 실행하지 않는 경우가 많습니다.
 
 ---
 
@@ -73,7 +84,7 @@ http://127.0.0.1:8000 에 접속합니다.
 
 같은 입력을 서버 ①②③에 똑같이 보내 보호 적용 전(①) → 일반 패치(②) → 허니패치(③) 의 결과를 비교하는 것이 목적입니다.
 
-3-1 ~ 3-5는 11주차에 정한 **고정 사례 3종**, 3-6은 13주차에 더한 **추가 사례**, 3-7은 14주차 **실험**입니다.
+3-1 ~ 3-5는 11주차에 정한 **고정 사례 3종**(`cases/fixed/`), 3-6은 13주차에 더한 **추가 사례**(`cases/extra/`), 3-7은 14주차 **실험**(`experiments/`)입니다. 결과 파일은 모두 `results/`에 저장됩니다.
 
 | 사례 | 입력 | 확인하는 것 | 이 입력을 고른 이유 |
 |---|---|---|---|
@@ -129,7 +140,7 @@ curl -i "http://127.0.0.1:8003/download?file=..report.txt"
 ### 3-4. 서버 ①② 자동 테스트
 
 ```bash
-python3 tests/smoke_servers_1_2.py
+python3 cases/fixed/smoke_servers_1_2.py
 ```
 
 - 마지막 줄이 `결과: 8/8 통과`면 정상 (실패 시 종료 코드 1)
@@ -137,19 +148,19 @@ python3 tests/smoke_servers_1_2.py
 ### 3-5. 고정 사례 3종 자동 실행 (서버 ①②③ 비교)
 
 ```bash
-python3 tests/test_cases.py
+python3 cases/fixed/test_cases.py
 ```
 
 - 서버를 미리 켜 두지 않아도 됩니다. 스크립트가 ①②③을 빈 포트로 직접 띄우고, 끝나면 내립니다.
 - 고정 사례 3종을 같은 입력으로 세 서버에 보내고, 응답 코드·응답 내용(진짜/가짜)·미끼 전환 여부·응답 시간을 표로 출력한 뒤 11주차 기대 결과표(3-2)와 대조해 PASS/FAIL을 냅니다.
 - 마지막 줄이 `결과: 9/9 통과`면 정상 (실패 시 종료 코드 1, 어긋난 항목의 기대값·실제값을 함께 출력)
-- 실행 결과는 `tests/results/results.md`(보고서에 붙여 넣을 표)와 `tests/results/results.json`에 저장됩니다.
+- 실행 결과는 `results/results.md`(보고서에 붙여 넣을 표)와 `results/results.json`에 저장됩니다.
 
 | 옵션 | 뜻 |
 |---|---|
 | `--use-running` | 서버를 띄우지 않고 이미 켜 둔 8001/8002/8003에 요청 (`--s1`, `--s2`, `--s3`로 포트 변경) |
 | `--repeat N` | 위반 사례를 N회 반복해 ①②③의 응답 시간·응답 종류 비교 |
-| `--no-save` | 결과 파일(`tests/results/`)을 쓰지 않음 |
+| `--no-save` | 결과 파일(`results/`)을 쓰지 않음 |
 
 - 기대값은 코드 안 `CASES`에 고정해 두었습니다. 결과가 다르면 기대값이 아니라 구현이나 원인을 확인합니다 (11주차 고정 규칙).
 - `--use-running`으로 돌릴 때는 서버 ③을 다시 켜고 실행하세요. 앞선 시연에서 기억된 공격자 IP가 남아 있으면 정상·경계 사례가 미끼로 갈 수 있습니다 (4절 초기화).
@@ -160,20 +171,20 @@ python3 tests/test_cases.py
 
 | 스크립트 | 무엇을 시험하나 | 결과 파일 |
 |---|---|---|
-| `python3 tests/test_xff_cases.py`<br>(안지민) | `X-Forwarded-For` 위조, 같은 IP 동시 접속, 공격 직후 정상 요청 | `tests/results/xff_results*.md` |
-| `python3 tests/test_repeat_restart_cases.py`<br>(이수빈) | 같은 공격 반복, 미끼 없는 파일 공격, 서버 ③ 재시작 전·후 | `tests/results/repeat_restart_results.md` |
-| `python3 tests/test_encoding_cases.py`<br>(김진하) | 같은 공격을 다른 표기로: 경로 구분자 `..\`, URL 인코딩(1회·2중·대문자), 대소문자, 절대 경로, 빈 값, 널 바이트, 경로 중간 `..` | `tests/results/encoding_results.md` |
-| `python3 tests/timing_1_vs_3.py`<br>(이수빈) | 같은 공격에 대한 ①과 ③의 응답 시간 차 | `tests/results/timing_1_vs_3.md` |
-| `python3 tests/before_after.py`<br>(이수빈) | 고친 버그를 같은 입력으로 수정 전·후 재실행 | `tests/results/before_after.md` |
+| `python3 cases/extra/test_xff_cases.py`<br>(안지민) | `X-Forwarded-For` 위조, 같은 IP 동시 접속, 공격 직후 정상 요청 | `results/xff_results*.md` |
+| `python3 cases/extra/test_repeat_restart_cases.py`<br>(이수빈) | 같은 공격 반복, 미끼 없는 파일 공격, 서버 ③ 재시작 전·후 | `results/repeat_restart_results.md` |
+| `python3 cases/extra/test_encoding_cases.py`<br>(김진하) | 같은 공격을 다른 표기로: 경로 구분자 `..\`, URL 인코딩(1회·2중·대문자), 대소문자, 절대 경로, 빈 값, 널 바이트, 경로 중간 `..` | `results/encoding_results.md` |
+| `python3 experiments/timing_1_vs_3.py`<br>(이수빈) | 같은 공격에 대한 ①과 ③의 응답 시간 차 | `results/timing_1_vs_3.md` |
+| `python3 cases/extra/before_after.py`<br>(이수빈) | 고친 버그를 같은 입력으로 수정 전·후 재실행 | `results/before_after.md` |
 
 추가 옵션:
 
 | 명령 | 뜻 |
 |---|---|
-| `python3 tests/test_xff_cases.py --public-decoy` | 임시 가짜 `report.txt`를 두고 실행해, 오탐이 응답 내용까지 바꾸는지 확인 |
-| `python3 tests/test_encoding_cases.py --fresh` | 사례마다 서버 ③을 새로 띄워 앞 사례의 영향(공격자 IP 기억)을 없앰 |
-| `python3 tests/test_encoding_cases.py --fresh --label macos` | 결과 파일 이름 뒤에 말을 붙여 저장 (다른 OS 결과가 서로 덮어쓰지 않게) |
-| `python3 tests/before_after.py --with-fixed` | 끝에 고정 사례 3종도 다시 실행 |
+| `python3 cases/extra/test_xff_cases.py --public-decoy` | 임시 가짜 `report.txt`를 두고 실행해, 오탐이 응답 내용까지 바꾸는지 확인 |
+| `python3 cases/extra/test_encoding_cases.py --fresh` | 사례마다 서버 ③을 새로 띄워 앞 사례의 영향(공격자 IP 기억)을 없앰 |
+| `python3 cases/extra/test_encoding_cases.py --fresh --label macos` | 결과 파일 이름 뒤에 말을 붙여 저장 (다른 OS 결과가 서로 덮어쓰지 않게) |
+| `python3 cases/extra/before_after.py --with-fixed` | 끝에 고정 사례 3종도 다시 실행 |
 
 - `test_encoding_cases.py`는 실행 환경을 먼저 확인해(`\`가 경로 구분자인지, 파일 시스템이 대소문자를 구분하는지) 그 환경에 맞는 기대값 표를 씁니다. 같은 입력이 Windows와 macOS/Linux에서 다르게 판정되기 때문입니다 (6절 맨 아래).
 - 추가 사례의 실행 결과는 각 결과 파일에, 표기 변형 사례의 상세 정리는 `docs/13w_encoding_cases_jinha.md`에 있습니다. 반례 전체 목록과 분류는 바로 아래 표에 모았습니다.
@@ -200,7 +211,7 @@ python3 tests/test_cases.py
 | C8 | `..\secret\passwords.txt`, `../SECRET/PASSWORDS.TXT`를 Windows·macOS·Linux에서 | 어느 OS에서나 같은 판정 | OS마다 다름 (6절 맨 아래 표) | 명세상 미지원 | 한계로 기록. OS별 기대값으로 재현 |
 | C9 | `../secret/passwords.txt`를 ①과 ③에 번갈아 200번씩, 3라운드 | ③이 1ms 미만 느림 | 3라운드 모두 ③이 느림, 중앙값 차 1.591ms | 원논문 한계 | 원논문 6.2·7절과 함께 기록 |
 
-> 결과 파일(`tests/results/before_after.md`, `xff_results*.md`)은 13주차 작업 중에 붙인 번호를 그대로 쓰고 있습니다. 결과 파일의 **X4 = 위 표의 C1**(빈 XFF), 결과 파일의 **C1 = 위 표의 C2**(macOS 대소문자)입니다.
+> 결과 파일(`results/before_after.md`, `xff_results*.md`)은 13주차 작업 중에 붙인 번호를 그대로 쓰고 있습니다. 결과 파일의 **X4 = 위 표의 C1**(빈 XFF), 결과 파일의 **C1 = 위 표의 C2**(macOS 대소문자)입니다.
 
 분류 판단 근거:
 
@@ -224,12 +235,12 @@ python3 tests/test_cases.py
 ### 3-7. 14주차 실험 (가짜 파일 수에 따른 응답 시간)
 
 ```bash
-python3 tests/bench.py                      # 10/100/1000개 × 200회 × 3라운드
-python3 tests/make_decoys.py --count 100    # 가짜 파일만 따로 만들기 (--clean / --status)
+python3 experiments/bench.py                      # 10/100/1000개 × 200회 × 3라운드
+python3 experiments/make_decoys.py --count 100    # 가짜 파일만 따로 만들기 (--clean / --status)
 ```
 
 - 계획(변수·지표·반복 횟수·측정 조건): `docs/experiment_plan.md`
-- 결과: `tests/results/bench.md`(표), `tests/results/bench.json`(원자료)
+- 결과: `results/bench.md`(표), `results/bench.json`(원자료)
 - 끝나면 생성한 가짜 파일을 지우고 로그를 실행 전 상태로 되돌립니다.
 
 ---
@@ -286,25 +297,33 @@ honey-patch-demo/
 │   └── decoy/
 │       └── secret/
 │           └── passwords.txt  # 가짜 비밀 (Faker 생성, seed 2026)
-├── tests/
-│   ├── smoke_servers_1_2.py          # 윤아란 — 서버 ①② 자동 테스트
-│   ├── test_cases.py                 # 김진하 — 고정 사례 3종(11주차)을 ①②③에 보내고 기대 결과와 대조
-│   ├── test_xff_cases.py             # 안지민 — XFF 위조·같은 IP·공격 직후 (13주차 추가)
-│   ├── test_repeat_restart_cases.py  # 이수빈 — 반복 공격·미끼 없는 파일·재시작 (13주차 추가)
-│   ├── test_encoding_cases.py        # 김진하 — 표기 변형 입력 (13주차 추가)
-│   ├── timing_1_vs_3.py              # 이수빈 — ①③ 응답 시간 비교
-│   ├── before_after.py               # 이수빈 — 고친 버그의 수정 전·후 재실행
-│   ├── bench.py                      # 윤아란 — 가짜 파일 수에 따른 응답 시간 측정 (14주차 실험)
-│   ├── make_decoys.py                # 윤아란 — 가짜 파일 대량 생성·삭제
-│   └── results/                      # 위 스크립트들의 실행 결과 (.md 표 + .json 원자료)
+├── cases/
+│   ├── fixed/                            # 11주차 고정 사례 3종 (정상·위반·경계)
+│   │   ├── test_cases.py                 # 김진하 — 고정 사례 3종을 ①②③에 보내고 기대 결과와 대조 (다른 스크립트가 공통 함수로 재사용)
+│   │   └── smoke_servers_1_2.py          # 윤아란 — 서버 ①② 자동 테스트
+│   └── extra/                            # 13주차 추가 사례
+│       ├── test_xff_cases.py             # 안지민 — XFF 위조·같은 IP·공격 직후
+│       ├── test_repeat_restart_cases.py  # 이수빈 — 반복 공격·미끼 없는 파일·재시작
+│       ├── test_encoding_cases.py        # 김진하 — 표기 변형 입력
+│       └── before_after.py               # 이수빈 — 고친 버그(C1·C2)의 수정 전·후 재실행
+├── experiments/
+│   ├── timing_1_vs_3.py                  # 이수빈 — 실험 1: ①③ 응답 시간 비교
+│   ├── bench.py                          # 윤아란 — 실험 2: 가짜 파일 수에 따른 응답 시간 측정
+│   └── make_decoys.py                    # 윤아란 — 실험 2용 가짜 파일 대량 생성·삭제
+├── results/                              # 위 스크립트들의 실행 결과 원본 (.md 표 + .json 원자료)
+│   └── README.md                         # 결과 파일 ↔ 스크립트 ↔ 반례 번호 대응표
 ├── docs/
-│   ├── ai_usage_log.md               # AI 사용 기록 (취합: 이수빈)
-│   ├── experiment_plan.md            # 윤아란 — 14주차 실험 계획
-│   └── 13w_encoding_cases_jinha.md   # 김진하 — 13주차 추가 사례·반례 분류 정리
-├── logs/                      # 서버 ③ 실행 시 honeypatch.log 생성
-├── requirements.txt
+│   ├── ai_usage_log.md                   # AI 사용 기록 (취합: 이수빈)
+│   ├── experiment_plan.md                # 윤아란 — 14주차 실험 계획
+│   └── 13w_encoding_cases_jinha.md       # 김진하 — 13주차 추가 사례·반례 분류 정리
+├── logs/                      # 서버 ③ 실행 시 honeypatch.log 생성 (Git에 올리지 않음)
+├── requirements.txt           # 설치할 패키지 없음 (표준 라이브러리만 사용)
 └── README.md                  # 황은영
 ```
+
+- 14주차에 `tests/` 한 폴더에 모여 있던 스크립트를 성격에 따라 `cases/fixed`, `cases/extra`, `experiments`로 나누고, 결과는 `results/`로 옮겼습니다 (`git mv`로 옮겨 변경 이력은 그대로 남음).
+- 스크립트 안의 경로는 모두 저장소 맨 위 폴더 기준으로 계산하므로, 어느 위치에서 받아도 고칠 필요가 없습니다.
+- 옮기기 전에 만든 결과 파일 안의 "실행 명령" 줄에는 당시 경로(`tests/...`)가 그대로 적혀 있습니다. 실행 당시의 기록이라 고치지 않았고, 지금 경로는 [`results/README.md`](results/README.md)에 있습니다.
 
 ---
 
@@ -331,7 +350,7 @@ honey-patch-demo/
 - 공격자 기억(sticky): 한 번 공격한 IP를 기억, 이후 요청도 같은 위치에 가짜 파일이 있으면 가짜로 응답 (없으면 실제 파일)
 - IP 판단: `X-Forwarded-For` 헤더의 첫 값 우선, 헤더가 없거나 **첫 값이 비어 있으면** 실제 접속 주소
   - 비교 화면은 모든 요청을 같은 PC에서 보내므로, 이 헤더로 정상 사용자(10.0.0.10)와 공격자(10.0.0.66)를 구분
-  - 첫 값이 빈 경우(`X-Forwarded-For: ,`)에 빈 문자열을 IP로 쓰던 버그는 13주차에 수정했습니다 (반례 C1, 3-6절 반례 표. 결과 파일 `tests/results/before_after.md`에서는 X4)
+  - 첫 값이 빈 경우(`X-Forwarded-For: ,`)에 빈 문자열을 IP로 쓰던 버그는 13주차에 수정했습니다 (반례 C1, 3-6절 반례 표. 결과 파일 `results/before_after.md`에서는 X4)
 
 ### 상태 코드
 
@@ -344,7 +363,7 @@ honey-patch-demo/
 
 ### OS에 따라 결과가 달라지는 입력
 
-경로를 해석하는 규칙이 OS마다 달라서, **같은 입력이 OS에 따라 다르게 판정됩니다.** 13주차 추가 사례(`tests/test_encoding_cases.py`)는 이 두 속성을 실행 시작 때 확인해 해당 환경의 기대값을 씁니다.
+경로를 해석하는 규칙이 OS마다 달라서, **같은 입력이 OS에 따라 다르게 판정됩니다.** 13주차 추가 사례(`cases/extra/test_encoding_cases.py`)는 이 두 속성을 실행 시작 때 확인해 해당 환경의 기대값을 씁니다.
 
 판정을 가르는 환경 속성은 두 가지입니다. **세 OS에서 모두 실행해 확인했습니다.**
 
@@ -359,10 +378,10 @@ honey-patch-demo/
 | `../SECRET/PASSWORDS.TXT` | ① 200 유출 / ② 403 / ③ 200 가짜 | ① 200 유출 / ② 403 / ③ 200 가짜 | ① 404 / **② 403 / ③ 404** |
 | `../PUBLIC/report.txt` (정상 파일, 폴더 이름만 대문자) | 셋 다 200 공개 | 수정 전 ① 200 / **② 403 / ③ 404 + 공격 기록** → 수정 후 셋 다 200 공개 (C2) | ① 404 / ② 403 / ③ 404 (그런 폴더가 없음) |
 
-- 확인 결과: `encoding_results_fresh.md`(Windows 11, Python 3.14), `encoding_results_fresh_macos.md`(macOS, Python 3.15), `encoding_results_fresh_linux.md`(WSL Ubuntu 22.04, Python 3.10) — 모두 `tests/results/` 아래
+- 확인 결과: `encoding_results_fresh.md`(Windows 11, Python 3.14), `encoding_results_fresh_macos.md`(macOS, Python 3.15), `encoding_results_fresh_linux.md`(WSL Ubuntu 22.04, Python 3.10) — 모두 `results/` 아래
 - 세 환경 모두 **기대와 30/30 일치**합니다. 스크립트가 환경 속성을 먼저 확인해 그 환경의 기대값을 쓰기 때문입니다.
 - 어느 OS에서도 진짜 비밀이 ②③으로 새지는 않지만, **응답 코드가 달라져 재현 결과가 환경마다 다르게 보입니다.** OS별 경로 규칙 차이를 다루지 않기로 한 범위(명세상 미지원)로 기록합니다.
-- C2의 macOS 칸은 **실제 macOS에서 확인했습니다** (황은영 MacBook Air, `python3 tests/before_after.py --with-fixed --label macos` → `tests/results/before_after_macos.md`). macOS가 아닌 환경에서는 C2 비교가 자동으로 건너뛰어집니다 (`before_after.md`는 Windows 실행분이며, 이 파일 안에서는 C2를 `C1-②`·`C1-③`으로 적습니다).
+- C2의 macOS 칸은 **실제 macOS에서 확인했습니다** (황은영 MacBook Air, `python3 cases/extra/before_after.py --with-fixed --label macos` → `results/before_after_macos.md`). ※ 이 결과 파일은 **아직 저장소에 올라오지 않았습니다** (14주차 점검 기준). 확인 내용은 `docs/ai_usage_log.md` 이수빈 11/26 기록에 있습니다. macOS가 아닌 환경에서는 C2 비교가 자동으로 건너뛰어집니다 (`before_after.md`는 Windows 실행분이며, 이 파일 안에서는 C2를 `C1-②`·`C1-③`으로 적습니다).
 - 위 차이는 3-6절 반례 표의 C8(명세상 미지원)입니다.
 - Linux의 `../SECRET/PASSWORDS.TXT`에서는 ②가 403, ③이 404로 **갈립니다.** 대문자 이름에 맞는 가짜 파일이 미끼 폴더에 없기 때문이며, 8절의 "미끼 파일이 없는 경로"와 같은 문제입니다.
 
@@ -390,8 +409,8 @@ honey-patch-demo/
 | 비밀 보호 | 미끼 컨테이너의 메모리 속 비밀 데이터까지 가짜로 교체 | 미리 만든 가짜 파일로만 대체 | 메모리 속 비밀은 다루지 않음 |
 | 공격자 구분 | 공격이 일어난 연결(세션) 단위 | IP 단위 (`X-Forwarded-For` 헤더) | 헤더 위조 가능 → 실제 환경에서는 신뢰 불가 |
 | 공격자 기억 | 미끼 컨테이너 안에서 계속 동작 | 서버 ③ 메모리에 IP 목록 저장 | 서버 재시작 시 초기화 |
-| 공격 시 응답 지연 | 메모리 치환·프로세스 복제 때문에 약 **0.25초** 느려짐 (논문 6.2절). 논문도 이를 탐지 단서로 인정 (7절) | 공격 요청이 ①보다 약 **1.6ms** 느림 (`tests/results/timing_1_vs_3.md`, 200회×3라운드 중앙값 차, 3라운드 모두 같은 방향). 원인은 미끼 전환 자체가 아니라 **요청마다 공격 로그를 파일에 한 줄 쓰는 비용**으로 보임 — 같은 서버 ③ 안에서도 로그를 쓰는 요청이 쓰지 않는 요청보다 모든 라운드에서 느림 (`tests/results/bench.md`) | 지연의 크기도 원인도 다름. 네트워크 지연에 묻힐 정도라 원격 공격자가 알아채기는 어려움 |
-| 미끼 파일이 없는 경로 | 프로세스를 통째로 복제하므로 "미끼가 없는 파일"이라는 상황 자체가 없음 | 대응 가짜 파일이 없으면 404 → 같은 요청에 ①은 200을 주므로 **응답이 갈림** (`tests/results/repeat_restart_results.md` M1) | 미끼 폴더에 없는 파일을 노리면 허니패치임을 눈치챌 수 있음 |
+| 공격 시 응답 지연 | 메모리 치환·프로세스 복제 때문에 약 **0.25초** 느려짐 (논문 6.2절). 논문도 이를 탐지 단서로 인정 (7절) | 공격 요청이 ①보다 약 **1.6ms** 느림 (`results/timing_1_vs_3.md`, 200회×3라운드 중앙값 차, 3라운드 모두 같은 방향). 원인은 미끼 전환 자체가 아니라 **요청마다 공격 로그를 파일에 한 줄 쓰는 비용**으로 보임 — 같은 서버 ③ 안에서도 로그를 쓰는 요청이 쓰지 않는 요청보다 모든 라운드에서 느림 (`results/bench.md`) | 지연의 크기도 원인도 다름. 네트워크 지연에 묻힐 정도라 원격 공격자가 알아채기는 어려움 |
+| 미끼 파일이 없는 경로 | 프로세스를 통째로 복제하므로 "미끼가 없는 파일"이라는 상황 자체가 없음 | 대응 가짜 파일이 없으면 404 → 같은 요청에 ①은 200을 주므로 **응답이 갈림** (`results/repeat_restart_results.md` M1) | 미끼 폴더에 없는 파일을 노리면 허니패치임을 눈치챌 수 있음 |
 
 ---
 
@@ -400,14 +419,44 @@ honey-patch-demo/
 | 항목 | 상태 |
 |---|---|
 | 서버 ①②③, 비교 화면 | 완료, 고정 사례 3종 기대 결과와 일치 |
-| 서버 ①② 자동 테스트 | 완료 (`tests/smoke_servers_1_2.py`, 8/8) |
-| 서버 ③ 포함 고정 사례 자동 실행 | 완료 (김진하, `tests/test_cases.py`, 9/9 통과) |
-| 13주차 추가 검증 사례 | 완료 — XFF·동시 접속·상태 전이(안지민), 반복·미끼 없는 파일·재시작(이수빈), 표기 변형(김진하). 결과는 `tests/results/` |
-| 반례와 분류 | 반례 9건: 구현 버그 2건(C1·C2), 명세상 미지원 6건(C3~C8), 원논문 한계 1건(C9). 구현 버그 2건은 수정 후 같은 입력으로 전·후 재실행 완료 (C1 발견·수정 안지민, C2 발견·수정 이수빈, `tests/results/before_after.md`). 표와 분류 근거는 3-6절 |
-| 실험 1: ①과 ③에 같은 공격, 응답 모양·시간 비교 | 완료 (이수빈, `tests/timing_1_vs_3.py`). 13주차에 두 서버를 **번갈아 섞어** 200회×3라운드로 다시 측정 → **3라운드 모두 ③이 느림**, 중앙값 차 1.591ms. 원인은 미끼 전환이 아니라 요청마다 공격 로그를 쓰는 비용으로 보임 (같은 서버 ③에서도 로그를 쓰는 요청이 모든 라운드에서 더 느림, `tests/results/bench.md`). 결론: **③은 일관되게 약 1.6ms 느리지만, Windows에서는 라운드마다 차이가 1.2~8.3ms로 크게 흔들려 요청 수백 번으로 안정적으로 구분된다고 하기는 어려움** (반례 C9, 원논문 한계) |
+| 서버 ①② 자동 테스트 | 완료 (`cases/fixed/smoke_servers_1_2.py`, 8/8) |
+| 서버 ③ 포함 고정 사례 자동 실행 | 완료 (김진하, `cases/fixed/test_cases.py`, 9/9 통과) |
+| 13주차 추가 검증 사례 | 완료 — XFF·동시 접속·상태 전이(안지민), 반복·미끼 없는 파일·재시작(이수빈), 표기 변형(김진하). 결과는 `results/` |
+| 반례와 분류 | 반례 9건: 구현 버그 2건(C1·C2), 명세상 미지원 6건(C3~C8), 원논문 한계 1건(C9). 구현 버그 2건은 수정 후 같은 입력으로 전·후 재실행 완료 (C1 발견·수정 안지민, C2 발견·수정 이수빈, `results/before_after.md`). 표와 분류 근거는 3-6절 |
+| 실험 1: ①과 ③에 같은 공격, 응답 모양·시간 비교 | 완료 (이수빈, `experiments/timing_1_vs_3.py`). 13주차에 두 서버를 **번갈아 섞어** 200회×3라운드로 다시 측정 → **3라운드 모두 ③이 느림**, 중앙값 차 1.591ms. 원인은 미끼 전환이 아니라 요청마다 공격 로그를 쓰는 비용으로 보임 (같은 서버 ③에서도 로그를 쓰는 요청이 모든 라운드에서 더 느림, `results/bench.md`). 결론: **③은 일관되게 약 1.6ms 느리지만, Windows에서는 라운드마다 차이가 1.2~8.3ms로 크게 흔들려 요청 수백 번으로 안정적으로 구분된다고 하기는 어려움** (반례 C9, 원논문 한계) |
 | 실험 1 12주차 결론 정정 | 12주차에는 "①과 ③의 차이(약 1.2ms)는 측정 편차보다 작아 응답 시간으로 구분하기 어렵다"고 적었으나 틀렸음. 12주차에는 두 서버를 50번씩 **따로** 측정해, 측정 시점마다 달라지는 PC 상태가 차이를 가렸음. 위 13주차 결론으로 정정 |
-| 실험 2: 가짜 파일 수(10/100/1000개)에 따른 응답 시간 | 계획·스크립트·예비 측정 완료 (윤아란, `docs/experiment_plan.md`, `tests/bench.py`). 예비 결과는 조건 간 차이가 라운드 간 흔들림보다 작아 "차이 없음". **본 측정은 14주차에 최신 커밋으로 다시 실행** |
-| Windows 재현 확인 | 예정 (팀원 PC에서 README 안내대로 재실행) |
+| 실험 2: 가짜 파일 수(10/100/1000개)에 따른 응답 시간 | 계획·스크립트·예비 측정 완료 (윤아란, `docs/experiment_plan.md`, `experiments/bench.py`). 예비 결과는 조건 간 차이가 라운드 간 흔들림보다 작아 "차이 없음". **본 측정은 14주차에 최신 커밋으로 다시 실행** |
+| 새 폴더에 clone 후 README대로 재현 | 완료 (이수빈, 14주차 폴더 정리 후). 결과는 아래 "저장소 점검 기록" |
+| 민감정보 점검 | 완료 (이수빈). 결과 파일 속 PC 사용자 이름이 든 절대 경로를 `<REPO>`로 가림. 아래 "저장소 점검 기록" |
+| macOS 전·후 결과 파일 | **남음** — `results/before_after_macos.md`를 황은영 PC에서 올려야 함 |
+
+### 저장소 점검 기록 (14주차)
+
+**새 폴더 재현 확인** — 폴더 정리 커밋을 새 폴더에 `git clone` 한 뒤, 이 README에 적힌 명령만 순서대로 실행했습니다.
+
+| 항목 | 내용 |
+|---|---|
+| 환경 | Windows 11 Home (10.0.26300), Python 3.14.3, 명령어 `py` |
+| 2절 서버 4개 + 비교 화면 | 4개 모두 안내된 메시지로 켜짐. 비교 화면 `/api/status`에서 ①②③ 모두 켜짐 |
+| 3-2 기대 결과 (비교 화면 API) | 정상·위반·경계 3건 모두 표와 일치. 위반 시 `logs/honeypatch.log`에 `attack` 1줄, 정상·경계는 미끼 이동 `아니요` |
+| 3-3 curl | ① 200 진짜 비밀 / ② 403 / ③ 가짜 비밀, ③ 경계 사례 200 |
+| 3-4 `smoke_servers_1_2.py` | 8/8 통과 |
+| 3-5 `test_cases.py` | 9/9 통과 |
+| 3-6 추가 사례 | XFF 시나리오 기대대로(S2 동시 전송의 정상 요청 sticky 횟수는 실행마다 다름 = 반례 C7), 반복·재시작 7/7, 표기 변형 `--fresh` 30/30, `before_after.py --with-fixed` X4(=C1) 재현·수정 확인·고정 사례 9/9 (C2는 Windows라 자동 건너뜀) |
+| 3-7 실험 (짧게) | `timing_1_vs_3.py --repeat 30 --rounds 1`, `bench.py --counts 10 100 --repeat 30 --rounds 1` 정상 종료, 이상 응답 0, 생성 파일 삭제·로그 복구 확인 |
+| 실행 후 저장소 상태 | 모든 스크립트를 `--no-save`로 실행한 뒤 `git status` 변경 없음 (로그·가짜 파일이 남지 않음) |
+| 발견한 문제 | ① Windows에서 `python3`가 실행되지 않음 → 1절에 `py`로 바꿔 입력하라고 안내 추가 ② `requirements.txt`에 쓰지 않는 패키지 3개(requests·pytest·Faker)가 적혀 있어 README의 "추가 패키지 필요 없음"과 어긋남 → 설명만 남기고 비움 ③ README가 가리키는 `results/before_after_macos.md`가 저장소에 없음 → 6절에 표시, 남은 작업으로 등록 |
+
+**민감정보 점검**
+
+| 점검 대상 | 결과 | 조치 |
+|---|---|---|
+| 비밀번호·API 키·토큰·개인 키 (현재 파일 + 전체 커밋 이력) | 없음 | — |
+| `data/secret/passwords.txt` | 실습용 가짜 값 (파일 안에 "실제 비밀번호 아님" 명시) | 그대로 둠 |
+| 결과 파일 속 절대 경로 (표기 변형 E5) | Windows·macOS·Linux 결과 6개 파일에 팀원 PC 사용자 이름·폴더 이름이 든 경로가 기록되어 있었음 | 경로 앞부분을 `<REPO>`로 가림. `test_encoding_cases.py`도 저장할 때 자동으로 가리도록 수정 (서버에 보내는 값은 그대로) |
+| `logs/honeypatch.log`, `__pycache__`, 실험용 가짜 파일 | `.gitignore`로 제외되어 있음 | — |
+| 커밋 작성자 이메일 | Git 커밋 정보에 팀원 이메일이 들어 있음 (GitHub 공개 저장소면 누구나 볼 수 있음) | 이력을 다시 쓰면 팀원 저장소가 모두 깨지므로 그대로 둠. 앞으로는 GitHub의 noreply 이메일 사용 권장 |
+| 팀원 이름 | README·docs에 역할과 함께 기재 | 과제 제출용으로 의도한 것이라 그대로 둠 |
 
 ---
 
@@ -425,8 +474,14 @@ honey-patch-demo/
 
 | 이름 | 13주차 작업 |
 |---|---|
-| 안지민 | X-Forwarded-For 위조 시 정상 사용자·공격자 구분 시험(위조로 미끼에서 빠져나가는지, 정상 사용자가 오탐되는지), 같은 IP 동시 접속, 공격 직후 정상 요청 (`tests/test_xff_cases.py`). C1(빈 XFF) 발견·수정 |
-| 김진하 | `..\`, URL 인코딩(이중 포함), 대소문자, 절대 경로, 빈 값, `public/../public/report.txt`를 ①②③에 넣어 비교, Windows·macOS·Linux 실측 (`tests/test_encoding_cases.py`). `test_cases.py` 마무리 |
-| 이수빈 | 같은 공격 반복, 미끼 없는 파일 공격(`../../servers/common.py`), ③ 재시작 후 상태, ①③ 응답 시간 차 (`tests/test_repeat_restart_cases.py`, `tests/timing_1_vs_3.py`). C2(macOS 대소문자) 발견·수정, 수정된 버그를 같은 입력으로 전·후 재실행 (`tests/before_after.py`) |
-| 윤아란 | 14주차 실험 확정: 변수(가짜 파일 수 10/100/1000), 지표(응답 시간), 반복 횟수와 대표값(중앙값), 조건(OS·Python 버전·명령어). 가짜 파일 생성·측정 스크립트 작성 (`tests/make_decoys.py`, `tests/bench.py`), Windows 예비 측정 |
+| 안지민 | X-Forwarded-For 위조 시 정상 사용자·공격자 구분 시험(위조로 미끼에서 빠져나가는지, 정상 사용자가 오탐되는지), 같은 IP 동시 접속, 공격 직후 정상 요청 (`cases/extra/test_xff_cases.py`). C1(빈 XFF) 발견·수정 |
+| 김진하 | `..\`, URL 인코딩(이중 포함), 대소문자, 절대 경로, 빈 값, `public/../public/report.txt`를 ①②③에 넣어 비교, Windows·macOS·Linux 실측 (`cases/extra/test_encoding_cases.py`). `test_cases.py` 마무리 |
+| 이수빈 | 같은 공격 반복, 미끼 없는 파일 공격(`../../servers/common.py`), ③ 재시작 후 상태, ①③ 응답 시간 차 (`cases/extra/test_repeat_restart_cases.py`, `experiments/timing_1_vs_3.py`). C2(macOS 대소문자) 발견·수정, 수정된 버그를 같은 입력으로 전·후 재실행 (`cases/extra/before_after.py`) |
+| 윤아란 | 14주차 실험 확정: 변수(가짜 파일 수 10/100/1000), 지표(응답 시간), 반복 횟수와 대표값(중앙값), 조건(OS·Python 버전·명령어). 가짜 파일 생성·측정 스크립트 작성 (`experiments/make_decoys.py`, `experiments/bench.py`), Windows 예비 측정 |
 | 황은영 | 실행 전 기대 결과 취합, 반례 표 관리와 3분류(근거 포함), README 최신화(실험 1 문구 수정 포함), AI 활용 기록(AI 작성과 직접 확인 구분), 보고서 PDF. macOS에서 C2 수정 전·후 확인 |
+
+### 14주차에 한 일
+
+| 이름 | 14주차 작업 |
+|---|---|
+| 이수빈 | 저장소/README 담당: `tests/`를 `cases/fixed`·`cases/extra`·`experiments`·`results`로 정리, `results/README.md` 작성, README 최신화(폴더 구조, Windows 명령어, 점검 기록), 민감정보 점검(결과 파일 속 절대 경로 가림), 새 폴더에 clone해 README대로 재현 확인 (9절 "저장소 점검 기록") |

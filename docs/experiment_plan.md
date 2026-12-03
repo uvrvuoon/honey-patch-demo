@@ -1,6 +1,6 @@
 # 14주차 실험 계획 — 가짜 파일 수에 따른 서버 ③ 응답 시간
 
-담당: 윤아란 · 작성: 2026-11-24 · 스크립트: `tests/make_decoys.py`, `tests/bench.py`
+담당: 윤아란 · 작성: 2026-11-24 · 스크립트: `experiments/make_decoys.py`, `experiments/bench.py`
 
 ## 1. 실험 질문
 
@@ -40,13 +40,13 @@
 
 ```bash
 git pull                                  # 버그 수정 반영된 최신 코드로 측정
-python tests/bench.py                     # 10/100/1000 × 200회 × 3라운드 (Windows는 py)
+python experiments/bench.py                     # 10/100/1000 × 200회 × 3라운드 (Windows는 py)
 ```
 
 - 서버를 미리 켤 필요 없음 (스크립트가 빈 포트로 서버 ③을 띄우고 끔)
 - 끝나면 생성 파일(`gen_*.txt`)을 지우고 `logs/honeypatch.log`를 실행 전 상태로 되돌림
-- 결과: `tests/results/bench.md`(보고서용 표), `tests/results/bench.json`(원자료 전체)
-- 가짜 파일만 따로 만들고 지우기: `python tests/make_decoys.py --count 100` / `--clean` / `--status`
+- 결과: `results/bench.md`(보고서용 표), `results/bench.json`(원자료 전체)
+- 가짜 파일만 따로 만들고 지우기: `python experiments/make_decoys.py --count 100` / `--clean` / `--status`
 
 ## 5. 반복 횟수를 정한 근거 (시험 실행)
 
@@ -57,7 +57,7 @@ python tests/bench.py                     # 10/100/1000 × 200회 × 3라운드 
 - 한 번씩 15ms 같은 튀는 값이 있어 평균보다 중앙값을 대표값으로 정함
 - 이상 응답 검출 확인: 서버 ③이 공격에 진짜 파일을 주도록 일부러 바꿔 돌렸을 때 공격 10/10회가 이상 응답으로 잡힘(원상복구함)
 
-- 팀 PC의 Linux VM(Windows 폴더 공유)에서 소규모 실행(10·20개 × 10회): 이상 응답 0, 정리·로그 복구 정상. 다만 공유 폴더의 파일 쓰기가 느려 응답 시간이 10~30ms로 부풀고, 1000개 생성은 3분 안에 끝나지 않음 → **본 측정은 Windows에서 `py tests/bench.py`로 직접 실행**
+- 팀 PC의 Linux VM(Windows 폴더 공유)에서 소규모 실행(10·20개 × 10회): 이상 응답 0, 정리·로그 복구 정상. 다만 공유 폴더의 파일 쓰기가 느려 응답 시간이 10~30ms로 부풀고, 1000개 생성은 3분 안에 끝나지 않음 → **본 측정은 Windows에서 `py experiments/bench.py`로 직접 실행**
 - 이 VM 실행에서 공격·공격후정상(로그 기록 있음)이 정상(로그 없음)보다 느렸음 → 본 측정에서 로그 쓰기 비용으로 해석 가능한지 확인
 
 ※ 시험 실행 수치는 Claude 작업 환경 결과다. **14주차 본 측정은 팀 PC에서 다시 실행**하고 그 결과만 보고서에 쓴다.
