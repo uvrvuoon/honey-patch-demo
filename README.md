@@ -163,6 +163,7 @@ python3 cases/fixed/test_cases.py
 | `--no-save` | 결과 파일(`results/`)을 쓰지 않음 |
 
 - 기대값은 코드 안 `CASES`에 고정해 두었습니다. 결과가 다르면 기대값이 아니라 구현이나 원인을 확인합니다 (11주차 고정 규칙).
+- 실행이 끝나도 `logs/honeypatch.log`에 위반 사례의 `attack` 기록 1줄이 남습니다 (3-6의 스크립트들과 달리 로그를 되돌리지 않음). 이어서 비교 화면으로 시연하려면 4절 초기화로 로그를 지우세요.
 - `--use-running`으로 돌릴 때는 서버 ③을 다시 켜고 실행하세요. 앞선 시연에서 기억된 공격자 IP가 남아 있으면 정상·경계 사례가 미끼로 갈 수 있습니다 (4절 초기화).
 
 ### 3-6. 13주차 추가 검증 사례
@@ -443,9 +444,9 @@ honey-patch-demo/
 | 3-4 `smoke_servers_1_2.py` | 8/8 통과 |
 | 3-5 `test_cases.py` | 9/9 통과 |
 | 3-6 추가 사례 | XFF 시나리오 기대대로(S2 동시 전송의 정상 요청 sticky 횟수는 실행마다 다름 = 반례 C7), 반복·재시작 7/7, 표기 변형 `--fresh` 30/30, `before_after.py --with-fixed` X4(=C1) 재현·수정 확인·고정 사례 9/9 (C2는 Windows라 자동 건너뜀) |
-| 3-7 실험 (짧게) | `timing_1_vs_3.py --repeat 30 --rounds 1`, `bench.py --counts 10 100 --repeat 30 --rounds 1` 정상 종료, 이상 응답 0, 생성 파일 삭제·로그 복구 확인 |
-| 실행 후 저장소 상태 | 모든 스크립트를 `--no-save`로 실행한 뒤 `git status` 변경 없음 (로그·가짜 파일이 남지 않음) |
-| 발견한 문제 | ① Windows에서 `python3`가 실행되지 않음 → 1절에 `py`로 바꿔 입력하라고 안내 추가 ② `requirements.txt`에 쓰지 않는 패키지 3개(requests·pytest·Faker)가 적혀 있어 README의 "추가 패키지 필요 없음"과 어긋남 → 설명만 남기고 비움 ③ README가 가리키는 `results/before_after_macos.md`가 저장소에 없음 → 6절에 표시, 남은 작업으로 등록 |
+| 3-7 실험 (짧게) | `timing_1_vs_3.py --repeat 30 --rounds 1`, `bench.py --counts 10 100 --repeat 30 --rounds 1` 끝까지 실행, 이상 응답 0, 생성 파일 삭제·로그 복구 확인. `timing_1_vs_3.py`는 종료 코드 1인데, 실행 전 기대 E1("①③ 차이 1ms 미만")과 다르다는 뜻이며 반례 C9로 이미 기록된 내용 (횟수를 줄인 시험 실행이라 수치 자체는 근거로 쓰지 않음) |
+| 실행 후 저장소 상태 | 모든 스크립트를 `--no-save`로 실행한 뒤 `git status` 변경 없음. 실험용 가짜 파일도 남지 않음. 단 `test_cases.py`는 실행 후 `logs/honeypatch.log`에 위반 사례의 `attack` 1줄을 남김 (Git에는 올라가지 않는 파일. 3-5절에 안내 추가) |
+| 발견한 문제 | ① Windows에서 `python3`가 실행되지 않음 → 1절에 `py`로 바꿔 입력하라고 안내 추가 ② `requirements.txt`에 쓰지 않는 패키지 3개(requests·pytest·Faker)가 적혀 있어 README의 "추가 패키지 필요 없음"과 어긋남 → 설명만 남기고 비움 ③ README가 가리키는 `results/before_after_macos.md`가 저장소에 없음 → 6절에 표시, 남은 작업으로 등록 ④ `test_cases.py`가 실행 후 공격 로그 1줄을 남김 (폴더 정리 전 코드도 같음) → 3-5절에 초기화 안내 추가 |
 
 **민감정보 점검**
 
