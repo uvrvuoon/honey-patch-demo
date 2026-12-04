@@ -4,6 +4,7 @@
     python experiments/bench.py                          # 기본: 10/100/1000개 × 200회 × 3라운드
     python experiments/bench.py --counts 10 100 --repeat 50 --rounds 1   # 빠른 시험 실행
     python experiments/bench.py --no-save                # 결과 파일을 쓰지 않음
+    python experiments/bench.py --warmup-rounds 1 --rounds 6 --label main   # 앞 1라운드는 예열(집계 제외), 결과는 bench_main.md
 
 실험 설계 (docs/experiment_plan.md)
   - 변수: 미끼 폴더(data/decoy/secret)의 추가 가짜 파일 수 — 10 / 100 / 1000
@@ -120,7 +121,8 @@ def environment(a):
             "commit": git_commit(),
             "command": "python " + " ".join(["experiments/bench.py"] + sys.argv[1:]),
             "counts": a.counts, "warmup": a.warmup, "repeat": a.repeat,
-            "rounds": a.rounds, "seed": a.seed}
+            "rounds": a.rounds, "warmup_rounds": a.warmup_rounds, "seed": a.seed,
+            "label": a.label}
 
 
 def main():
@@ -135,16 +137,21 @@ def main():
     ap.add_argument("--warmup", type=int, default=5, help="버리는 워밍업 횟수 (기본 5)")
     ap.add_argument("--rounds", type=int, default=3, help="전체 반복 라운드 수 (기본 3)")
     ap.add_argument("--seed", type=int, default=14, help="라운드별 조건 순서 섞기 시드")
+    ap.add_argument("--warmup-rounds", type=int, default=0,
+                    help="앞에서부터 예열로 버릴 라운드 수 (--rounds에 포함, 표에는 싣고 요약에서는 제외)")
+    ap.add_argument("--label", default="", help="결과 파일 이름 뒤에 붙일 말 (bench_<label>.md)")
     ap.add_argument("--no-save", action="store_true", help="결과 파일을 쓰지 않음")
     a = ap.parse_args()
+    if not 0 <= a.warmup_rounds < a.rounds:
+        ap.error("--warmup-rounds는 0 이상, --rounds보다 작아야 합니다")
 
     # 강제 종료(SIGTERM)에도 finally가 실행되어 생성 파일 삭제·로그 복구가 되도록
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(130))
 
     env = environment(a)
     print("실행 조건: %s | Python %s | commit %s" % (env["os"], env["python"], env["commit"]))
-    print("변수: 가짜 파일 수 %s | 측정 %d회(+워밍업 %d) × %d라운드\n"
-          % (a.counts, a.repeat, a.warmup, a.rounds))
+    print("변수: 가짜 파일 수 %s | 측정 %d회(+워밍업 %d) × %d라운드 (앞 %d라운드는 예열, 집계 제외)\n"
+          % (a.counts, a.repeat, a.warmup, a.rounds, a.warmup_rounds))
 
     expected = {label: path.read_bytes().strip() for label, _, _, path in REQUESTS}
     DECOY_LOG.parent.mkdir(parents=True, exist_ok=True)
@@ -162,12 +169,14 @@ def main():
         for k in range(1, a.rounds + 1):
             order = list(a.counts)
             rnd.shuffle(order)
-            print("라운드 %d/%d  순서 %s" % (k, a.rounds, order))
+            is_warm = k <= a.warmup_rounds
+            print("라운드 %d/%d%s  순서 %s" % (k, a.rounds, " (예열)" if is_warm else "", order))
             for c in order:
                 times, bad = run_condition(c, a.warmup, a.repeat, expected)
-                row = {"round": k, "count": c}
+                row = {"round": k, "count": c, "warmup_round": is_warm}
                 for label in times:
-                    samples[c][label] += times[label]
+                    if not is_warm:
+                        samples[c][label] += times[label]
                     anomalies[c][label] += bad[label]
                     row[label] = round(statistics.median(times[label]), 3)
                 per_round.append(row)
@@ -183,7 +192,7 @@ def main():
     elapsed = time.perf_counter() - t_start
 
     summary = {c: {l: summarize(samples[c][l]) for l in samples[c]} for c in a.counts}
-    print("\n요약 (전체 라운드 합산, 단위 ms)")
+    print("\n요약 (예열 라운드 제외 %d라운드 합산, 단위 ms)" % (a.rounds - a.warmup_rounds))
     print("  %-8s %-10s %8s %8s %8s %8s %8s  이상응답"
           % ("가짜수", "요청", "중앙값", "평균", "p95", "최소", "최대"))
     for c in a.counts:
@@ -193,11 +202,11 @@ def main():
     print("\n소요 시간: %.1f초 | 생성 파일 삭제·로그 원상복구 완료" % elapsed)
 
     if not a.no_save:
-        save(env, summary, anomalies, per_round, samples, elapsed)
+        save(env, summary, anomalies, per_round, samples, elapsed, a.label)
     return 1 if any(v for c in anomalies.values() for v in c.values()) else 0
 
 
-def save(env, summary, anomalies, per_round, samples, elapsed):
+def save(env, summary, anomalies, per_round, samples, elapsed, label=""):
     RESULT_DIR.mkdir(parents=True, exist_ok=True)
     labels = [r[0] for r in REQUESTS]
     md = ["# 14주차 실험: 가짜 파일 수에 따른 서버 ③ 응답 시간", "",
@@ -210,9 +219,11 @@ def save(env, summary, anomalies, per_round, samples, elapsed):
           "| 변수 | 추가 가짜 파일 수 %s (기본 미끼 1개 별도) |" % env["counts"],
           "| 반복 | 조건·요청별 %d회 측정(+워밍업 %d회 제외) × %d라운드, 순서 섞기 시드 %d |"
           % (env["repeat"], env["warmup"], env["rounds"], env["seed"]),
+          "| 예열 라운드 | 앞 %d라운드 (측정 전에 정함, 라운드별 표에는 싣고 요약에서는 제외) |"
+          % env["warmup_rounds"],
           "| 대표값 | 중앙값 |",
           "| 소요 시간 | %.1f초 |" % elapsed, "",
-          "## 요약 (전체 라운드 합산, ms)", "",
+          "## 요약 (예열 라운드 제외 %d라운드 합산, ms)" % (env["rounds"] - env["warmup_rounds"]), "",
           "| 가짜 파일 수 | 요청 | n | 중앙값 | 평균 | p95 | 최소 | 최대 | 표준편차 | 이상 응답 |",
           "|---|---|---|---|---|---|---|---|---|---|"]
     for c, rows in summary.items():
@@ -225,18 +236,20 @@ def save(env, summary, anomalies, per_round, samples, elapsed):
            "| 라운드 | 가짜 파일 수 | " + " | ".join(labels) + " |",
            "|---|---|" + "---|" * len(labels)]
     for r in per_round:
-        md.append("| %d | %d | %s |" % (r["round"], r["count"],
+        md.append("| %s | %d | %s |" % ("%d (예열)" % r["round"] if r["warmup_round"] else r["round"],
+                                         r["count"],
                                          " | ".join("%.3f" % r[l] for l in labels)))
     md += ["", "- 이상 응답: 상태 코드가 200이 아니거나, 공격에 가짜 passwords.txt가 아닌 내용 / "
            "정상·공격후정상에 공개 report.txt가 아닌 내용이 온 횟수"]
-    (RESULT_DIR / "bench.md").write_text("\n".join(md) + "\n", encoding="utf-8")
-    (RESULT_DIR / "bench.json").write_text(json.dumps(
+    stem = "bench_" + label if label else "bench"
+    (RESULT_DIR / (stem + ".md")).write_text("\n".join(md) + "\n", encoding="utf-8")
+    (RESULT_DIR / (stem + ".json")).write_text(json.dumps(
         {"env": env, "elapsed_s": round(elapsed, 2), "summary": summary,
          "anomalies": anomalies, "per_round": per_round,
          "samples_ms": {c: {l: [round(x, 3) for x in v] for l, v in d.items()}
                         for c, d in samples.items()}},
         ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    print("결과 저장: results/bench.md , results/bench.json")
+    print("결과 저장: results/%s.md , results/%s.json" % (stem, stem))
 
 
 if __name__ == "__main__":
