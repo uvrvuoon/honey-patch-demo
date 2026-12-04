@@ -5,7 +5,8 @@
     python experiments/analyze_results.py --no-plot  # 표만 (matplotlib 없이)
 
 읽는 파일 (있는 것만 사용)
-  results/bench.json            실험 2: 가짜 파일 수 10/100/1000에 따른 서버 ③ 응답 시간
+  results/bench_main.json       실험 2 본 측정 (없으면 results/bench.json)
+  results/bench_pre.json        실험 2 예비 측정 (결론 방향 비교에만 사용)
   results/timing_1_vs_3.json    실험 1: 같은 공격에 대한 ①·②·③ 응답 시간
   results/log_cost*.json        원인 확인: ③ 공격 로그 쓰기 켬/끔
 
@@ -64,90 +65,139 @@ def f3(x):
 
 
 # ---------------------------------------------------------------------------
-# 실험 2: bench.json
+# 실험 2: bench_main.json (본 측정) / bench_pre.json (예비 측정)
 # ---------------------------------------------------------------------------
-def analyze_bench(d):
+def pct(xs, p):
+    s = sorted(xs)
+    return s[min(len(s) - 1, int(len(s) * p))]
+
+
+def split_bench(d):
+    """samples_ms를 측정 라운드별로 나눈다.
+
+    bench.py는 samples_ms[count][label]에 '측정 라운드'(예열 라운드 제외)의 값을 라운드 순서대로
+    repeat개씩 이어 붙인다. 예열 라운드(--warmup-rounds)는 per_round에만 warmup_round=True로 실린다.
+    """
     env, R = d["env"], d["env"]["repeat"]
     counts = [str(c) for c in env["counts"]]
-    rounds = env["rounds"]
+    W = env.get("warmup_rounds", 0)
+    rnums = list(range(W + 1, env["rounds"] + 1))          # 측정 라운드 번호 (예: 2~6)
     S = d["samples_ms"]
-    # samples_ms[count][label] 는 라운드 1, 2, 3 순서로 R개씩 이어 붙어 있음 (bench.py run 순서)
-    per = {c: {l: [S[c][l][k * R:(k + 1) * R] for k in range(rounds)] for l in LABELS} for c in counts}
+    per = {c: {l: [S[c][l][i * R:(i + 1) * R] for i in range(len(rnums))] for l in LABELS} for c in counts}
     order = {}
     for r in d["per_round"]:
         order.setdefault(r["round"], []).append(str(r["count"]))
+    warm = [r for r in d["per_round"] if r.get("warmup_round")]
+    return {"env": env, "R": R, "counts": counts, "W": W, "rnums": rnums, "per": per, "order": order, "warm": warm}
 
-    md = ["## 실험 2. 가짜 파일 수에 따른 서버 ③ 응답 시간", "",
+
+def analyze_bench(d, src):
+    b = split_bench(d)
+    env, R, counts, W, rnums, per, order = (b[k] for k in ("env", "R", "counts", "W", "rnums", "per", "order"))
+    S = d["samples_ms"]
+    nr = len(rnums)
+    md = ["## 실험 2. 가짜 파일 수에 따른 서버 ③ 응답 시간 (본 측정)", "",
           "| 항목 | 값 |", "|---|---|",
-          "| 원자료 | `results/bench.json` (`%s`) |" % env["command"],
+          "| 원자료 | `results/%s` (`%s`) |" % (src, env["command"]),
           "| 실행 | %s, %s, Python %s, CPU %s개, 커밋 `%s` |" % (env["time"], env["os"], env["python"],
                                                        env["cpu_count"], env["commit"]),
-          "| 반복 | 조건·요청별 %d회 × %d라운드 (워밍업 %d회는 측정 전에 정해 버림), 라운드마다 조건 순서 섞음(시드 %d) |"
-          % (R, rounds, env["warmup"], env["seed"]),
-          "| 라운드별 조건 순서 | %s |" % " / ".join("R%d: %s" % (k, "→".join(v)) for k, v in sorted(order.items())),
+          "| 반복 | 조건·요청별 %d회 × 측정 %d라운드 (요청마다 앞 %d회 버림), 라운드마다 조건 순서 섞음(시드 %d) |"
+          % (R, nr, env["warmup"], env["seed"]),
+          "| 예열 라운드 | %s |" % ("라운드 %s (측정 전에 정함, 집계 제외)" % ", ".join(str(i) for i in range(1, W + 1))
+                                   if W else "없음"),
+          "| 라운드별 조건 순서 | %s |" % " / ".join("R%d%s: %s" % (k, "(예열)" if k <= W else "", "→".join(v))
+                                                  for k, v in sorted(order.items())),
           "",
-          "### 표 2-1. 결과표 (전체 라운드 합산)", "",
+          "### 표 2-1. 결과표 (측정 라운드 합산)", "",
           "| 가짜 파일 수 | 요청 | 반복 횟수 | 대표값 (중앙값, ms) | 범위: IQR (Q1~Q3) | 범위: 최소~최대 | 이상 응답 | 비고 |",
           "|---|---|---|---|---|---|---|---|"]
     for c in counts:
         for l in LABELS:
             xs = S[c][l]
-            a, m, b = quartiles(xs)
+            q1, m, q3 = quartiles(xs)
             note = {"정상": "로그 안 씀", "공격": "가짜 파일 응답 + 로그 1줄", "공격후정상": "sticky, 로그 1줄"}[l]
             md.append("| %s | %s | %d (%d×%d) | **%s** | %s~%s | %s~%s | %d | %s |"
-                      % (c, l, len(xs), R, rounds, f3(m), f3(a), f3(b), f3(min(xs)), f3(max(xs)),
+                      % (c, l, len(xs), R, nr, f3(m), f3(q1), f3(q3), f3(min(xs)), f3(max(xs)),
                          d["anomalies"][c][l], note))
 
-    # 판정: 같은 라운드 안 조건 간 차이 vs 같은 조건의 라운드 간 흔들림
     md += ["", "### 표 2-2. 판정 — 조건 간 차이 vs 라운드 간 흔들림 (중앙값, ms)", "",
-           "판정 기준(실행 전 작성, `docs/experiment_plan.md`): 조건 간 중앙값 차이가 라운드 간 중앙값 흔들림보다 작으면 \"차이 없음\".", "",
-           "| 요청 | 라운드별 조건 간 차이 (최대−최소) | 조건별 라운드 간 흔들림 (최대−최소) | 판정 |",
-           "|---|---|---|---|"]
+           "판정 기준(실행 전 작성, `docs/experiment_plan.md` 2절): 조건 간 중앙값 차이가 라운드 간 중앙값 흔들림보다 작으면 \"차이 없음\". "
+           "조건 간 차이 = 표 2-1 중앙값의 최대−최소, 라운드 간 흔들림 = 같은 조건의 라운드별 중앙값 최대−최소 (B의 정리와 같은 계산).", "",
+           "| 요청 | 조건 간 중앙값 차이 | 조건별 라운드 간 흔들림 | 판정 |", "|---|---|---|---|"]
     verdict = {}
     for l in LABELS:
-        cond_range = [max(statistics.median(per[c][l][k]) for c in counts)
-                      - min(statistics.median(per[c][l][k]) for c in counts) for k in range(rounds)]
+        pooled = [statistics.median(S[c][l]) for c in counts]
+        cdiff = max(pooled) - min(pooled)
         swing = [max(statistics.median(x) for x in per[c][l]) - min(statistics.median(x) for x in per[c][l])
                  for c in counts]
-        # 보수적으로: 조건 간 차이의 '중앙값'이 라운드 간 흔들림의 '최솟값'보다 작은지
-        ok = statistics.median(cond_range) < min(swing)
+        ok = cdiff < min(swing)
         verdict[l] = ok
-        md.append("| %s | %s | %s | %s |" % (
-            l, ", ".join("R%d %s" % (k + 1, f3(x)) for k, x in enumerate(cond_range)),
-            ", ".join("%s개 %s" % (c, f3(x)) for c, x in zip(counts, swing)),
-            "차이 없음" if ok else "**차이 있음(확인 필요)**"))
-    md += ["", "- 조건 간 차이는 라운드마다 따로 계산했다 (같은 라운드 = 비슷한 PC 상태). "
-           "판정은 라운드별 조건 간 차이의 중앙값과 라운드 간 흔들림의 최솟값을 비교했다."]
-
-    # 같은 조건·라운드 안에서 요청 종류 간 차이 (요청 3종은 번갈아 보내므로 PC 상태 영향이 같음)
+        md.append("| %s | %s | %s (최소 %s) | %s |" % (
+            l, f3(cdiff), ", ".join("%s개 %s" % (c, f3(x)) for c, x in zip(counts, swing)), f3(min(swing)),
+            "차이 없음" if ok else "**차이 있음**"))
+    md += ["", "**보조 확인 (판정에는 쓰지 않음).** 같은 라운드 안에서 조건끼리 비교해도 방향이 일정한지 본다.", "",
+           "| 요청 | 라운드별 조건 간 차이 (최대−최소) | 가장 느린 조건 (라운드별) |", "|---|---|---|"]
+    mono = 0
+    for l in LABELS:
+        cr, slow = [], []
+        for i in range(nr):
+            ms_ = {c: statistics.median(per[c][l][i]) for c in counts}
+            cr.append(max(ms_.values()) - min(ms_.values()))
+            slow.append(max(ms_, key=ms_.get))
+            mono += all(ms_[counts[j]] < ms_[counts[j + 1]] for j in range(len(counts) - 1))
+        md.append("| %s | %s | %s |" % (l, ", ".join("R%d %s" % (r, f3(x)) for r, x in zip(rnums, cr)),
+                                       ", ".join("R%d %s개" % (r, c) for r, c in zip(rnums, slow))))
+    md += ["", "- 같은 라운드 안에서도 조건 간 차이(%s)가 생기지만, 가장 느린 조건이 라운드마다 바뀌고, "
+           "파일 수가 많을수록 느린(10<100<1000) 경우는 %d / %d번이다. 파일 수에 따른 일정한 경향은 없다."
+           % ("라운드·요청별 최대−최소", mono, nr * len(LABELS))]
     md += ["", "### 표 2-3. 같은 조건·같은 라운드 안에서 요청 종류 간 차이 (중앙값, ms)", "",
-           "요청 3종은 한 바퀴씩 번갈아 보냈으므로, 이 차이에는 PC 상태 변화가 거의 섞이지 않는다.", "",
+           "요청 3종은 한 바퀴씩 번갈아 보냈으므로 이 차이에는 PC 상태 변화가 거의 섞이지 않는다.", "",
            "| 라운드 | 가짜 파일 수 | 정상 | 공격 | 공격후정상 | 공격−정상 | 공격후정상−정상 |",
            "|---|---|---|---|---|---|---|"]
     diffs_a, diffs_s = [], []
-    for k in range(rounds):
-        for c in order.get(k + 1, counts):
-            m = {l: statistics.median(per[c][l][k]) for l in LABELS}
+    for i, r in enumerate(rnums):
+        for c in order.get(r, counts):
+            m = {l: statistics.median(per[c][l][i]) for l in LABELS}
             da, ds = m["공격"] - m["정상"], m["공격후정상"] - m["정상"]
             diffs_a.append(da)
             diffs_s.append(ds)
-            md.append("| %d | %s | %s | %s | %s | %s | %s |" % (k + 1, c, f3(m["정상"]), f3(m["공격"]),
+            md.append("| %d | %s | %s | %s | %s | %s | %s |" % (r, c, f3(m["정상"]), f3(m["공격"]),
                                                             f3(m["공격후정상"]), f3(da), f3(ds)))
-    md += ["", "- 공격−정상: %d개 칸 중 %d개 양수, 범위 %s~%s ms" % (len(diffs_a), sum(x > 0 for x in diffs_a),
-                                                          f3(min(diffs_a)), f3(max(diffs_a))),
-           "- 공격후정상−정상: %d개 칸 중 %d개 양수, 범위 %s~%s ms" % (len(diffs_s), sum(x > 0 for x in diffs_s),
-                                                             f3(min(diffs_s)), f3(max(diffs_s)))]
+    md += ["", "- 공격−정상: %d칸 중 %d칸 양수, 범위 %s~%s ms" % (len(diffs_a), sum(x > 0 for x in diffs_a),
+                                                        f3(min(diffs_a)), f3(max(diffs_a))),
+           "- 공격후정상−정상: %d칸 중 %d칸 양수, 범위 %s~%s ms" % (len(diffs_s), sum(x > 0 for x in diffs_s),
+                                                           f3(min(diffs_s)), f3(max(diffs_s)))]
 
-    # 값이 몰리는 구간 (분포 모양)
-    bins = [(0, 4), (4, 12), (12, 20), (20, 10 ** 9)]
-    md += ["", "### 표 2-4. 응답 시간 분포 — 값이 몰리는 구간 (라운드별, 요청 3종·조건 전체 합산 건수)", "",
-           "| 라운드 | <4ms | 4~12ms | 12~20ms | ≥20ms | 라운드 전체 중앙값 |", "|---|---|---|---|---|---|"]
-    for k in range(rounds):
-        xs = [t for c in counts for l in LABELS for t in per[c][l][k]]
-        cnt = [sum(1 for t in xs if lo <= t < hi) for lo, hi in bins]
-        md.append("| %d | %s | %s |" % (k + 1, " | ".join("%d" % n for n in cnt), f3(statistics.median(xs))))
-    return "\n".join(md), {"per": per, "counts": counts, "rounds": rounds, "order": order,
-                           "verdict": verdict, "R": R}
+    md += ["", "### 표 2-4. 라운드별 분포 (요청 3종·조건 전체 합산, ms)", "",
+           "| 라운드 | n | p5 | 중앙값 | p95 | 최대 | 20ms 이상 |", "|---|---|---|---|---|---|---|"]
+    for w in sorted({r["round"] for r in b["warm"]}):
+        meds = [r[l] for r in b["warm"] if r["round"] == w for l in LABELS]
+        md.append("| %d (예열) | — | — | 조건별 중앙값 %s~%s | — | — | — |" % (w, f3(min(meds)), f3(max(meds))))
+    for i, r in enumerate(rnums):
+        xs = [t for c in counts for l in LABELS for t in per[c][l][i]]
+        md.append("| %d | %d | %s | %s | %s | %s | %d |" % (r, len(xs), f3(pct(xs, 0.05)), f3(statistics.median(xs)),
+                                                        f3(pct(xs, 0.95)), f3(max(xs)), sum(t >= 20 for t in xs)))
+    md += ["", "- 예열 라운드는 측정값을 따로 저장하지 않아(라운드별 중앙값만 있음) 분포는 측정 라운드만 낸다."]
+    b.update({"verdict": verdict, "diffs_a": diffs_a, "diffs_s": diffs_s})
+    return "\n".join(md), b
+
+
+def compare_pre_main(pre, main):
+    """예비 측정과 본 측정의 결론 비교 (절대값은 OS·PC가 달라 비교하지 않음)"""
+    rows = []
+    for name, d in (("예비 (`bench_pre.json`)", pre), ("본 (`bench_main.json`)", main)):
+        b = split_bench(d)
+        meds = [statistics.median(x) for c in b["counts"] for l in LABELS for x in b["per"][c][l]]
+        da = [statistics.median(b["per"][c]["공격"][i]) - statistics.median(b["per"][c]["정상"][i])
+              for c in b["counts"] for i in range(len(b["rnums"]))]
+        e = b["env"]
+        rows.append("| %s | %s, %s | `%s` | %d×%d (예열 라운드 %d) | %s~%s | %d/%d칸, %s~%s |" % (
+            name, e["time"][:10], e["os"].split("-")[0], e["commit"], e["repeat"], len(b["rnums"]), b["W"],
+            f3(min(meds)), f3(max(meds)), sum(x > 0 for x in da), len(da), f3(min(da)), f3(max(da))))
+    return "\n".join(["## 참고. 예비 측정과 본 측정", "",
+                      "보고서 수치는 본 측정만 쓴다 (`experiment_plan.md` 7절). 두 측정은 OS·PC가 달라 ms 절대값을 비교하지 않고, 결론의 방향만 비교한다.", "",
+                      "| 측정 | 일시·OS | 커밋 | 반복 | 라운드·조건·요청별 중앙값 범위 (ms) | 공격>정상인 칸, 차이 (ms) |",
+                      "|---|---|---|---|---|---|"] + rows)
 
 
 # ---------------------------------------------------------------------------
@@ -196,8 +246,20 @@ def analyze_logcost(path, d):
     md += ["", "| 분해 (전체 중앙값 기준) | ms | ③공격−①공격 중 비율 |", "|---|---|---|",
            "| ③공격(로그O) − ①공격 (실험 1과 같은 비교) | %s | 100%% |" % f3(tot),
            "| └ 로그 쓰기 비용: ③로그O − ③로그X | %s | %.0f%% |" % (f3(lc), share),
-           "| └ 나머지(판정·미끼 경로 계산 등): ③로그X − ① | %s | %.0f%% |" % (f3(d["overall_rest"]), 100 - share),
-           "", "- 라운드별 로그 쓰기 비용: %s ms (E1 %s), E2 %s, E3 %s" % (
+           "| └ 나머지(판정·미끼 경로 계산 등): ③로그X − ① | %s | %.0f%% |" % (f3(d["overall_rest"]), 100 - share)]
+    if "③ 정상(로그O)" in s:
+        pr = d["per_round_median"]
+        ao = [m["③ 공격(로그O)"] - m["③ 정상(로그O)"] for m in pr]
+        ax = [m["③ 공격(로그X)"] - m["③ 정상(로그O)"] for m in pr]
+        lg = [m["③ 공격(로그O)"] - m["③ 공격(로그X)"] for m in pr]
+        sh = [l_ / a_ * 100 for l_, a_ in zip(lg, ao) if a_ > 0]
+        md += ["", "| 분해 2: ③ 안에서 공격 − 정상 (실험 2의 '공격−정상'과 같은 비교, 라운드별 중앙값) | ms | 비율 |",
+               "|---|---|---|",
+               "| ③공격(로그O) − ③정상 | %s~%s | 100%% |" % (f3(min(ao)), f3(max(ao))),
+               "| └ 로그 쓰기: ③로그O − ③로그X | %s~%s | %.0f~%.0f%% |" % (f3(min(lg)), f3(max(lg)), min(sh), max(sh)),
+               "| └ 나머지(미끼 경로 계산·공격자 기록·미끼 파일 읽기 등): ③로그X − ③정상 | %s~%s | %.0f~%.0f%% |"
+               % (f3(min(ax)), f3(max(ax)), 100 - max(sh), 100 - min(sh))]
+    md += ["", "- 라운드별 로그 쓰기 비용: %s ms (E1 %s), E2 %s, E3 %s" % (
                ", ".join(f3(x) for x in d["log_cost"]),
                "일치" if d["E1"] else "불일치", "일치" if d["E2"] else "불일치", "일치" if d["E3"] else "불일치")]
     return "\n".join(md), share
@@ -226,73 +288,68 @@ def setup_mpl():
 
 
 def plot_bench(plt, b):
-    per, counts, rounds = b["per"], b["counts"], b["rounds"]
-    # 그림 1: 요청 종류별 작은 패널, x=가짜 파일 수, 점·선 = 라운드
-    fig, axes = plt.subplots(1, 3, figsize=(10, 3.6), sharey=True)
+    per, counts, rnums = b["per"], b["counts"], b["rnums"]
+    nr = len(rnums)
+    # 그림 1: 요청 종류별 작은 패널, x=가짜 파일 수, 선 = 측정 라운드
+    fig, axes = plt.subplots(1, 3, figsize=(10, 3.7), sharey=True)
     ymax = 0
     for ax, l in zip(axes, LABELS):
-        for k in range(rounds):
-            ys = [statistics.median(per[c][l][k]) for c in counts]
+        for i, r in enumerate(rnums):
+            ys = [statistics.median(per[c][l][i]) for c in counts]
             ymax = max(ymax, max(ys))
-            col = ROUND_COLORS[k % len(ROUND_COLORS)]
-            ax.plot(range(len(counts)), ys, color=col, lw=2, marker="o", ms=7,
-                    markeredgecolor="white", markeredgewidth=1.5, label="라운드 %d" % (k + 1))
+            ax.plot(range(len(counts)), ys, color=ROUND_COLORS[i % len(ROUND_COLORS)], lw=2, marker="o", ms=7,
+                    markeredgecolor="white", markeredgewidth=1.5, label="라운드 %d" % r)
         ax.set_xticks(range(len(counts)))
         ax.set_xticklabels(counts)
         ax.set_xlabel("추가 가짜 파일 수")
         ax.set_title(l, fontsize=11, color="#191919")
         ax.grid(axis="x", visible=False)
     axes[0].set_ylabel("서버 ③ 응답 시간 중앙값 (ms)")
-    axes[0].set_ylim(0, ymax * 1.15)
-    handles, labels = axes[0].get_legend_handles_labels()
-    fig.legend(handles, labels, frameon=False, fontsize=9, loc="upper right", ncol=rounds,
-               bbox_to_anchor=(0.995, 0.93))
+    axes[0].set_ylim(0, ymax * 1.2)
+    h, lab = axes[0].get_legend_handles_labels()
+    fig.legend(h, lab, frameon=False, fontsize=9, loc="upper right", ncol=nr, bbox_to_anchor=(0.995, 0.93))
     fig.suptitle("그림 1. 가짜 파일 수 vs 응답 시간 — 선이 수평이면 파일 수 영향 없음, 선 사이 간격 = 라운드 간 흔들림",
                  fontsize=10.5, x=0.01, ha="left")
-    fig.tight_layout(rect=(0, 0, 1, 0.9))
+    fig.tight_layout(rect=(0, 0, 1, 0.88))
     fig.savefig(OUT / "fig1_bench_rounds.png")
     plt.close(fig)
 
-    # 그림 2: 라운드별 응답 시간 분포 (작은 패널), 요청 3종·조건 전체 합산
-    fig, axes = plt.subplots(1, rounds, figsize=(10, 3.2), sharey=True)
-    if rounds == 1:
-        axes = [axes]
-    edges = [i * 0.5 for i in range(0, 71)]
-    for k, ax in enumerate(axes):
-        xs = [min(t, 34.99) for c in counts for l in LABELS for t in per[c][l][k]]
-        ax.hist(xs, bins=edges, color="#257de0", edgecolor="white", linewidth=0.6)
-        med = statistics.median(xs)
-        ax.axvline(med, color="#191919", lw=1.2, ls="--")
-        ax.text(med + 0.6, ax.get_ylim()[1] * 0.9, "중앙값 %.1f" % med, fontsize=8.5, color="#191919")
-        ax.set_title("라운드 %d" % (k + 1), fontsize=11, color="#191919")
-        ax.set_xlabel("응답 시간 (ms, 35 이상은 35에 합침)")
-        ax.grid(axis="x", visible=False)
-    axes[0].set_ylabel("건수 (0.5ms 구간)")
-    fig.suptitle("그림 2. 응답 시간 분포 — 값이 여러 덩어리로 갈려, 어느 덩어리가 많으냐에 따라 중앙값이 크게 바뀜",
-                 fontsize=10.5, x=0.01, ha="left")
+    # 그림 2: 요청 종류별 응답 시간 분포 (측정 라운드·조건 전체), 겹친 계단 히스토그램
+    allv = [t for c in counts for l in LABELS for x in per[c][l] for t in x]
+    hi = pct(allv, 0.99) * 1.15
+    edges = [hi * i / 60 for i in range(61)]
+    fig, ax = plt.subplots(figsize=(8, 3.4))
+    for l in LABELS:
+        xs = [min(t, hi * 0.999) for c in counts for x in per[c][l] for t in x]
+        ax.hist(xs, bins=edges, histtype="step", lw=2, color=COLORS[l], label="%s (중앙값 %.3f)" % (l, statistics.median(xs)))
+        ax.axvline(statistics.median(xs), color=COLORS[l], lw=1, ls="--")
+    ax.set_xlabel("응답 시간 (ms, 상위 1%%는 %.2f에 합침)" % hi)
+    ax.set_ylabel("건수")
+    ax.grid(axis="x", visible=False)
+    ax.legend(frameon=False, fontsize=9)
+    ax.set_title("그림 2. 요청 종류별 응답 시간 분포 — 공격·공격후정상(로그 씀)이 정상보다 오른쪽으로 밀림",
+                 fontsize=10.5, loc="left", color="#191919")
     fig.tight_layout()
     fig.savefig(OUT / "fig2_bench_distribution.png")
     plt.close(fig)
 
-    # 그림 3: 같은 조건·라운드 안의 요청 종류 간 차이 (공격−정상, 공격후정상−정상)
-    fig, ax = plt.subplots(figsize=(8, 3.2))
-    xlabels, da, ds = [], [], []
-    for k in range(rounds):
-        for c in b["order"].get(k + 1, counts):
-            m = {l: statistics.median(per[c][l][k]) for l in LABELS}
-            xlabels.append("R%d\n%s개" % (k + 1, c))
-            da.append(m["공격"] - m["정상"])
-            ds.append(m["공격후정상"] - m["정상"])
+    # 그림 3: 같은 조건·라운드 안의 요청 종류 간 차이
+    fig, ax = plt.subplots(figsize=(9, 3.3))
+    xlabels = []
+    for r in rnums:
+        for c in b["order"].get(r, counts):
+            xlabels.append("R%d\n%s개" % (r, c))
     x = range(len(xlabels))
     w = 0.38
-    ax.bar([i - w / 2 - 0.01 for i in x], da, width=w, color=COLORS["공격"], label="공격 − 정상")
-    ax.bar([i + w / 2 + 0.01 for i in x], ds, width=w, color=COLORS["공격후정상"], label="공격후정상 − 정상")
+    ax.bar([i - w / 2 - 0.01 for i in x], b["diffs_a"], width=w, color=COLORS["공격"], label="공격 − 정상")
+    ax.bar([i + w / 2 + 0.01 for i in x], b["diffs_s"], width=w, color=COLORS["공격후정상"], label="공격후정상 − 정상")
     ax.axhline(0, color="#999999", lw=0.8)
     ax.set_xticks(list(x))
-    ax.set_xticklabels(xlabels, fontsize=8.5)
+    ax.set_xticklabels(xlabels, fontsize=8)
     ax.set_ylabel("중앙값 차이 (ms)")
     ax.grid(axis="x", visible=False)
-    ax.legend(frameon=False, fontsize=9, loc="upper left")
+    ax.legend(frameon=False, fontsize=9, loc="upper left", ncol=2)
+    ax.set_ylim(0, max(b["diffs_a"] + b["diffs_s"]) * 1.3)
     ax.set_title("그림 3. 로그를 쓰는 요청(공격·공격후정상)은 같은 조건·라운드의 정상 요청보다 항상 느림",
                  fontsize=10.5, loc="left", color="#191919")
     fig.tight_layout()
@@ -340,9 +397,14 @@ def main():
              "`python experiments/analyze_results.py`가 `results/`의 원자료(.json)에서 자동으로 만든 파일입니다. "
              "직접 고치지 말고 원자료가 바뀌면 다시 실행하세요.", ""]
     bench = None
-    if (RES / "bench.json").exists():
-        text, bench = analyze_bench(json.loads((RES / "bench.json").read_text(encoding="utf-8")))
+    src = next((n for n in ("bench_main.json", "bench.json") if (RES / n).exists()), None)
+    if src:
+        main_d = json.loads((RES / src).read_text(encoding="utf-8"))
+        text, bench = analyze_bench(main_d, src)
         parts += [text, ""]
+        if src == "bench_main.json" and (RES / "bench_pre.json").exists():
+            pre_d = json.loads((RES / "bench_pre.json").read_text(encoding="utf-8"))
+            parts += [compare_pre_main(pre_d, main_d), ""]
     if (RES / "timing_1_vs_3.json").exists():
         parts += [analyze_timing(json.loads((RES / "timing_1_vs_3.json").read_text(encoding="utf-8"))), ""]
     lc_items = []
