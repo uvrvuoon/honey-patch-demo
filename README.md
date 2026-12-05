@@ -30,7 +30,7 @@
 |---|---|
 | Python | 3.7 이상 |
 | 추가 패키지 | 필요 없음 (서버 ①②③, 비교 화면, 검증 스크립트 모두 Python 표준 라이브러리만 사용) |
-| OS | Windows 11·macOS에서 실행 확인 (Linux는 일부만 확인). 일부 입력은 OS에 따라 결과가 다릅니다 — 6절 맨 아래 참고 |
+| OS | Windows 11·macOS·Linux에서 실행 확인 (Linux에서는 표기 변형 사례와 로그 쓰기 비용 실험을 실행). 일부 입력은 OS에 따라 결과가 다릅니다 — 6절 맨 아래 참고 |
 | 브라우저 | 아무 브라우저 (Chrome, Edge, Safari 등) |
 
 
@@ -237,12 +237,17 @@ python3 cases/fixed/test_cases.py
 ### 3-7. 14주차 실험 (가짜 파일 수에 따른 응답 시간)
 
 ```bash
-python3 experiments/bench.py                      # 10/100/1000개 × 200회 × 3라운드
+python3 experiments/bench.py --warmup-rounds 1 --rounds 6 --label main   # 본 측정: 10/100/1000개 × 200회 × (예열 1 + 5라운드)
+python3 experiments/bench.py                      # 기본값: 10/100/1000개 × 200회 × 3라운드
 python3 experiments/make_decoys.py --count 100    # 가짜 파일만 따로 만들기 (--clean / --status)
+python3 experiments/log_cost.py                   # 원인 확인: 서버 ③의 로그 쓰기 비용 (로그 쓰기만 끈 ③과 비교)
+python3 experiments/analyze_results.py            # 결과표·그래프 생성 (그래프는 matplotlib이 있을 때만, 표만: --no-plot)
 ```
 
 - 계획(변수·지표·반복 횟수·측정 조건): `docs/experiment_plan.md`
-- 결과: `results/bench.md`(표), `results/bench.json`(원자료)
+- 결과: [`results/bench_main.md`](results/bench_main.md)(본 측정), [`results/bench_pre.md`](results/bench_pre.md)(예비 측정, Windows), 각각 같은 이름의 `.json`이 원자료
+- 원인 확인 실험 결과: [`results/log_cost_claude-linux.md`](results/log_cost_claude-linux.md)
+- 결과표·그래프: [`results/analysis/`](results/analysis/) (`analysis.md`, `fig1`~`fig4` 그림)
 - 끝나면 생성한 가짜 파일을 지우고 로그를 실행 전 상태로 되돌립니다.
 
 ---
@@ -429,7 +434,7 @@ honey-patch-demo/
 | 반례와 분류 | 반례 9건: 구현 버그 2건(C1·C2), 명세상 미지원 7건(C3~C9), 원논문 한계 0건 (C9는 14주차에 원인을 분해해 재분류). 구현 버그 2건은 수정 후 같은 입력으로 전·후 재실행 완료 (C1 발견·수정 안지민, C2 발견·수정 이수빈, `results/before_after.md`). 표와 분류 근거는 3-6절 |
 | 실험 1: ①과 ③에 같은 공격, 응답 모양·시간 비교 | 완료 (이수빈, `experiments/timing_1_vs_3.py`). 13주차에 두 서버를 **번갈아 섞어** 200회×3라운드로 다시 측정 → **3라운드 모두 ③이 느림**, 중앙값 차 1.591ms. 14주차에 로그 쓰기만 끈 서버 ③과 비교해 원인을 분해 → **경로 판정·미끼 파일 읽기 71%, 로그 쓰기 29%로 전부 본 구현의 처리 단계**(`results/log_cost_claude-linux.md`). 결론: **③은 일관되게 느리지만 차이가 라운드 간 흔들림과 비슷한 크기여서 요청 수백 번으로 안정적으로 구분되지는 않음** (반례 C9, 명세상 미지원) |
 | 실험 1 12주차 결론 정정 | 12주차에는 "①과 ③의 차이(약 1.2ms)는 측정 편차보다 작아 응답 시간으로 구분하기 어렵다"고 적었으나 틀렸음. 12주차에는 두 서버를 50번씩 **따로** 측정해, 측정 시점마다 달라지는 PC 상태가 차이를 가렸음. 위 13주차 결론으로 정정 |
-| 실험 2: 가짜 파일 수(10/100/1000개)에 따른 응답 시간 | 계획·스크립트·예비 측정 완료 (윤아란, `docs/experiment_plan.md`, `experiments/bench.py`). 예비 결과는 조건 간 차이가 라운드 간 흔들림보다 작아 "차이 없음". **본 측정은 14주차에 최신 커밋으로 다시 실행** |
+| 실험 2: 가짜 파일 수(10/100/1000개)에 따른 응답 시간 | 완료. 계획·스크립트·예비 측정(윤아란, `docs/experiment_plan.md`, `experiments/bench.py`), 본 측정(안지민, macOS, 커밋 `ba3fef7`, 200회×5라운드+예열 1, `results/bench_main.md`). **가짜 파일 수에 따른 차이 없음**: 조건 간 중앙값 차이 최대 0.029ms < 라운드 간 흔들림 최소 0.048ms (요청 3종 모두 같은 판정, `results/analysis/analysis.md` 표 2-2) |
 | 새 폴더에 clone 후 README대로 재현 | 완료 (이수빈, 14주차 폴더 정리 후). 결과는 아래 "저장소 점검 기록" |
 | 민감정보 점검 | 완료 (이수빈). 결과 파일 속 PC 사용자 이름이 든 절대 경로를 `<REPO>`로 가림. 아래 "저장소 점검 기록" |
 | macOS 전·후 결과 파일 | 완료 — `results/before_after_macos.md` (황은영 MacBook Air, Python 3.15.2) |
