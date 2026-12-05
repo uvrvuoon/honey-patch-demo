@@ -17,9 +17,9 @@
 | `servers/`, `web/`, `data/` | 구현 (서버 ①②③, 비교 화면, 공개·비밀·가짜 파일) |
 | `cases/fixed/` | 11주차 **고정 사례 3종**(정상·위반·경계) 자동 실행 |
 | `cases/extra/` | 13주차 **추가 사례**(XFF 위조, 반복·재시작, 표기 변형)와 고친 버그 수정 전·후 재실행 |
-| `experiments/` | 실험 1(①③ 응답 시간), 실험 2(가짜 파일 수에 따른 응답 시간) |
+| `experiments/` | 실험 1(①③ 응답 시간), 실험 2(가짜 파일 수에 따른 응답 시간), 원인 확인 실험(로그 쓰기 비용), 결과표·그래프 생성 |
 | `results/` | 위 스크립트들의 실행 결과 원본 (`.md` 표 + `.json` 원자료). 파일별 설명은 [`results/README.md`](results/README.md) |
-| `docs/` | 실험 계획, 13주차 사례 정리, AI 사용 기록 |
+| `docs/` | 실험 계획, 13주차 사례 정리, AI 사용 기록, 보고서 4·5절 초안 |
 | `report/` | **최종 보고서** [`report/final_report.pdf`](report/final_report.pdf) |
 
 ---
@@ -177,7 +177,7 @@ python3 cases/fixed/test_cases.py
 | `python3 cases/extra/test_repeat_restart_cases.py`<br>(이수빈) | 같은 공격 반복, 미끼 없는 파일 공격, 서버 ③ 재시작 전·후 | `results/repeat_restart_results.md` |
 | `python3 cases/extra/test_encoding_cases.py`<br>(김진하) | 같은 공격을 다른 표기로: 경로 구분자 `..\`, URL 인코딩(1회·2중·대문자), 대소문자, 절대 경로, 빈 값, 널 바이트, 경로 중간 `..` | `results/encoding_results.md` |
 | `python3 experiments/timing_1_vs_3.py`<br>(이수빈) | 같은 공격에 대한 ①과 ③의 응답 시간 차 | `results/timing_1_vs_3.md` |
-| `python3 cases/extra/before_after.py`<br>(이수빈) | 고친 버그를 같은 입력으로 수정 전·후 재실행 | `results/before_after.md` |
+| `python3 cases/extra/before_after.py`<br>(이수빈) | 고친 버그를 같은 입력으로 수정 전·후 재실행 | `results/before_after.md` (Windows), `results/before_after_macos.md` (macOS) |
 
 추가 옵션:
 
@@ -191,7 +191,7 @@ python3 cases/fixed/test_cases.py
 - `test_encoding_cases.py`는 실행 환경을 먼저 확인해(`\`가 경로 구분자인지, 파일 시스템이 대소문자를 구분하는지) 그 환경에 맞는 기대값 표를 씁니다. 같은 입력이 Windows와 macOS/Linux에서 다르게 판정되기 때문입니다 (6절 맨 아래).
 - 추가 사례의 실행 결과는 각 결과 파일에, 표기 변형 사례의 상세 정리는 `docs/13w_encoding_cases_jinha.md`에 있습니다. 반례 전체 목록과 분류는 바로 아래 표에 모았습니다.
 
-#### 13주차 반례와 분류
+#### 반례와 분류 (13주차 발견, 14주차 최종 분류)
 
 반례는 **실행 전에 적어 둔 기대 결과와 실제 결과가 다르게 나온 입력**입니다. 기대 결과는 모두 실행 전에 명세(6절)를 기준으로 적었고, 결과를 본 뒤에 고치지 않았습니다. 찾은 반례 9건을 세 가지로 나눴습니다.
 
@@ -326,7 +326,9 @@ honey-patch-demo/
 ├── docs/
 │   ├── ai_usage_log.md                   # AI 사용 기록 (취합: 이수빈)
 │   ├── experiment_plan.md                # 윤아란 — 14주차 실험 계획
-│   └── 13w_encoding_cases_jinha.md       # 김진하 — 13주차 추가 사례·반례 분류 정리
+│   ├── 13w_encoding_cases_jinha.md       # 김진하 — 13주차 추가 사례·반례 분류 정리
+│   ├── report_4_analysis_draft.md        # 윤아란 — 보고서 4절(결과 분석) 초안
+│   └── report_5_differences_limits.md    # 김진하 — 보고서 5절(원논문과의 차이·한계) 초안
 ├── report/
 │   └── final_report.pdf                  # 최종 보고서
 ├── logs/                      # 서버 ③ 실행 시 honeypatch.log 생성 (Git에 올리지 않음)
@@ -458,7 +460,7 @@ honey-patch-demo/
 | 3-6 추가 사례 | XFF 시나리오 기대대로(S2 동시 전송의 정상 요청 sticky 횟수는 실행마다 다름 = 반례 C7), 반복·재시작 7/7, 표기 변형 `--fresh` 30/30, `before_after.py --with-fixed` X4(=C1) 재현·수정 확인·고정 사례 9/9 (C2는 Windows라 자동 건너뜀) |
 | 3-7 실험 (짧게) | `timing_1_vs_3.py --repeat 30 --rounds 1`, `bench.py --counts 10 100 --repeat 30 --rounds 1` 끝까지 실행, 이상 응답 0, 생성 파일 삭제·로그 복구 확인. `timing_1_vs_3.py`는 종료 코드 1인데, 실행 전 기대 E1("①③ 차이 1ms 미만")과 다르다는 뜻이며 반례 C9로 이미 기록된 내용 (횟수를 줄인 시험 실행이라 수치 자체는 근거로 쓰지 않음) |
 | 실행 후 저장소 상태 | 모든 스크립트를 `--no-save`로 실행한 뒤 `git status` 변경 없음. 실험용 가짜 파일도 남지 않음. 단 `test_cases.py`는 실행 후 `logs/honeypatch.log`에 위반 사례의 `attack` 1줄을 남김 (Git에는 올라가지 않는 파일. 3-5절에 안내 추가) |
-| 발견한 문제 | ① Windows에서 `python3`가 실행되지 않음 → 1절에 `py`로 바꿔 입력하라고 안내 추가 ② `requirements.txt`에 쓰지 않는 패키지 3개(requests·pytest·Faker)가 적혀 있어 README의 "추가 패키지 필요 없음"과 어긋남 → 설명만 남기고 비움 ③ README가 가리키는 `results/before_after_macos.md`가 저장소에 없음 → 6절에 표시, 남은 작업으로 등록 ④ `test_cases.py`가 실행 후 공격 로그 1줄을 남김 (폴더 정리 전 코드도 같음) → 3-5절에 초기화 안내 추가 |
+| 발견한 문제 | ① Windows에서 `python3`가 실행되지 않음 → 1절에 `py`로 바꿔 입력하라고 안내 추가 ② `requirements.txt`에 쓰지 않는 패키지 3개(requests·pytest·Faker)가 적혀 있어 README의 "추가 패키지 필요 없음"과 어긋남 → 설명만 남기고 비움 ③ README가 가리키는 `results/before_after_macos.md`가 저장소에 없음 → 6절에 표시, 남은 작업으로 등록 (이후 황은영이 macOS에서 다시 실행해 올림) ④ `test_cases.py`가 실행 후 공격 로그 1줄을 남김 (폴더 정리 전 코드도 같음) → 3-5절에 초기화 안내 추가 |
 
 **민감정보 점검**
 

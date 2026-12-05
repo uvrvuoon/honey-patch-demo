@@ -17,7 +17,10 @@
 | `before_after.md` | `cases/extra/before_after.py --with-fixed` | 고친 버그를 같은 입력으로 수정 전·후 재실행. C2는 Windows라 건너뜀 | Windows | C1 (파일 안에서는 X4), C2 (파일 안에서는 C1-②·③) |
 | `before_after_macos.md` | `cases/extra/before_after.py --with-fixed --label macos` | 같은 재실행을 macOS에서. C2까지 수정 전 재현·수정 후 명세대로 확인 | macOS | C1 (파일 안에서는 X4), C2 (파일 안에서는 C1-②·③) |
 | `timing_1_vs_3.md` | `experiments/timing_1_vs_3.py` | 실험 1: 같은 공격에 대한 ①과 ③의 응답 시간 (200회 × 3라운드, 번갈아 측정) | Windows | C9 |
-| `bench.md` | `experiments/bench.py` | 실험 2: 가짜 파일 수 10/100/1000개에 따른 ③ 응답 시간 | Windows | 4절 실험 |
+| `bench_pre.md` | `experiments/bench.py` (13주차 당시 `tests/bench.py`) | 실험 2 **예비 측정**: 가짜 파일 수 10/100/1000개에 따른 ③ 응답 시간 (200회 × 3라운드) | Windows | 4절 실험 |
+| `bench_main.md` | `experiments/bench.py --warmup-rounds 1 --rounds 6 --label main` | 실험 2 **본 측정** (200회 × 예열 1 + 5라운드). 콘솔 출력은 `bench_main_console.txt` | macOS | 4절 실험 |
+| `log_cost_claude-linux.md` | `experiments/log_cost.py --label claude-linux` | 원인 확인 실험: 로그 쓰기만 끈 ③과 비교해 ③−① 지연 분해 | Linux | C9, 4절 |
+| `analysis/` | `experiments/analyze_results.py` | 위 원자료로 만든 결과표(`analysis.md`)와 그래프(`fig1`~`fig4`) | — | 4절 |
 
 ## 읽을 때 주의할 점
 
