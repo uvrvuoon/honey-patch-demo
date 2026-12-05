@@ -483,6 +483,26 @@ honey-patch-demo/
 | 이수빈 | 비교 웹 화면, AI 사용 기록 취합, 주간 보고서 |
 | 황은영 | README, 원논문과의 차이 정리, 재현 확인, 주간 보고서 |
 
+### 11주차에 한 일
+
+| 이름 | 11주차 작업 | 차주(12주차) 계획 |
+|---|---|---|
+| 김진하 | 논문 분석, 구현 방향 제안 | 검증 사례 3개 자동 실행 스크립트 작성 |
+| 윤아란 | 논문 분석, 구현 방향 제안 | 무방비 서버 및 일반 패치 서버 구현 |
+| 이수빈 | 논문 분석, 구현 방향 제안 | 서버별 응답 비교 웹 화면 구현 |
+| 안지민 | 논문 분석, 구현 방향 제안 | 허니패치 서버 구현 (미끼 전환, 가짜 파일 제공) |
+| 황은영 | 논문 분석, 구현 방향 제안, 11주차 보고서 작성 | README 작성 및 원논문과 구현 결과의 차이 정리 |
+
+### 12주차에 한 일
+
+| 이름 | 12주차 작업 |
+|---|---|
+| 윤아란 | 저장소 구조, 서버 ① 무방비·② 일반 패치 구현, 실제·비밀 파일 샘플, 서버 ①② 자동 테스트 (`cases/fixed/smoke_servers_1_2.py`, 8/8) |
+| 안지민 | 서버 ③ 허니패치 구현 (`servers/honeypatch_server.py`, 가짜 파일 `data/decoy/`). `check_path()` 재사용으로 ②③ 판정 통일, 로그 형식·IP 판단을 비교 화면 명세에 맞춤, 공격자 기억(sticky) 채택. ①②③ + 비교 화면을 함께 띄워 확인 |
+| 이수빈 | 비교 웹 화면 (`web/app.py`, `web/index.html`). 비교 서버가 세 서버에 대신 요청하는 구조, Flask 대신 표준 라이브러리, 정상 사용자·공격자를 `X-Forwarded-For`로 구분 |
+| 김진하 | 고정 사례 3종 자동 실행·기대 결과 대조 (`cases/fixed/test_cases.py`, 9/9). 일부러 무방비 서버를 연결해 7/9로 떨어지는지 반대로 검증 |
+| 황은영 | README 작성 (실행 안내, 검증 사례와 기대 결과, 로그·초기화), 원논문과 구현의 차이 정리 (8절) |
+
 ### 13주차에 한 일
 
 | 이름 | 13주차 작업 |
@@ -495,6 +515,10 @@ honey-patch-demo/
 
 ### 14주차에 한 일
 
-| 이름 | 14주차 작업 |
-|---|---|
-| 이수빈 | 저장소/README 담당: `tests/`를 `cases/fixed`·`cases/extra`·`experiments`·`results`로 정리, `results/README.md` 작성, README 최신화(폴더 구조, Windows 명령어, 점검 기록), 민감정보 점검(결과 파일 속 절대 경로 가림), 새 폴더에 clone해 README대로 재현 확인 (9절 "저장소 점검 기록") |
+| 역할 | 이름 | 14주차 작업 |
+|---|---|---|
+| A 팀장·통합 | 황은영 | 보고서 취합·검토, 근거 점검, 제출 (`report/final_report.pdf`). macOS에서 C2 수정 전·후 재실행 결과 올림 (`results/before_after_macos.md`), README 최신화 |
+| B 실험 실행 | 안지민 | 측정 기준 확정(예열 1라운드 + 5라운드), `bench.py` 옵션 추가, 실험 2 본 측정 (macOS, `results/bench_main.md`) |
+| C 결과 분석 | 윤아란 | 결과표·그래프 (`experiments/analyze_results.py` → `results/analysis/`), 원인 확인 실험 (`experiments/log_cost.py`: ③−① 0.139ms 중 로그 쓰기 29%), 보고서 4절 초안 (`docs/report_4_analysis_draft.md`) |
+| D 반례·한계 | 김진하 | 최종 반례 목록, C9 재분류(원논문 한계 → 명세상 미지원), 원논문 수치 정정(0.25초는 메모리 치환 몫, 공격 요청 전체는 0.15~0.40초), 보고서 5절 초안 (`docs/report_5_differences_limits.md`) |
+| E 저장소·README | 이수빈 | 저장소/README 담당: `tests/`를 `cases/fixed`·`cases/extra`·`experiments`·`results`로 정리, `results/README.md` 작성, README 최신화(폴더 구조, Windows 명령어, 점검 기록), 민감정보 점검(결과 파일 속 절대 경로 가림), 새 폴더에 clone해 README대로 재현 확인 (9절 "저장소 점검 기록") |
