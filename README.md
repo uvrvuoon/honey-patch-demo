@@ -316,8 +316,12 @@ honey-patch-demo/
 ├── experiments/
 │   ├── timing_1_vs_3.py                  # 이수빈 — 실험 1: ①③ 응답 시간 비교
 │   ├── bench.py                          # 윤아란 — 실험 2: 가짜 파일 수에 따른 응답 시간 측정
-│   └── make_decoys.py                    # 윤아란 — 실험 2용 가짜 파일 대량 생성·삭제
+│   ├── make_decoys.py                    # 윤아란 — 실험 2용 가짜 파일 대량 생성·삭제
+│   ├── log_cost.py                       # 윤아란 — 원인 확인: 서버 ③의 로그 쓰기 비용 측정
+│   ├── _honeypatch_nolog.py              # 윤아란 — log_cost.py 전용, 로그 쓰기만 끈 서버 ③ (원래 서버 코드는 그대로)
+│   └── analyze_results.py                # 윤아란 — 결과표·그래프 생성 (그래프만 matplotlib 선택)
 ├── results/                              # 위 스크립트들의 실행 결과 원본 (.md 표 + .json 원자료)
+│   ├── analysis/                         # analyze_results.py가 만든 결과표(analysis.md)·그래프(fig1~fig4)
 │   └── README.md                         # 결과 파일 ↔ 스크립트 ↔ 반례 번호 대응표
 ├── docs/
 │   ├── ai_usage_log.md                   # AI 사용 기록 (취합: 이수빈)
