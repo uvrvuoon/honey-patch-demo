@@ -20,6 +20,7 @@
 | `experiments/` | 실험 1(①③ 응답 시간), 실험 2(가짜 파일 수에 따른 응답 시간) |
 | `results/` | 위 스크립트들의 실행 결과 원본 (`.md` 표 + `.json` 원자료). 파일별 설명은 [`results/README.md`](results/README.md) |
 | `docs/` | 실험 계획, 13주차 사례 정리, AI 사용 기록 |
+| `report/` | **최종 보고서** [`report/final_report.pdf`](report/final_report.pdf) |
 
 ---
 
@@ -317,6 +318,8 @@ honey-patch-demo/
 │   ├── ai_usage_log.md                   # AI 사용 기록 (취합: 이수빈)
 │   ├── experiment_plan.md                # 윤아란 — 14주차 실험 계획
 │   └── 13w_encoding_cases_jinha.md       # 김진하 — 13주차 추가 사례·반례 분류 정리
+├── report/
+│   └── final_report.pdf                  # 최종 보고서
 ├── logs/                      # 서버 ③ 실행 시 honeypatch.log 생성 (Git에 올리지 않음)
 ├── requirements.txt           # 설치할 패키지 없음 (표준 라이브러리만 사용)
 └── README.md                  # 황은영
@@ -382,7 +385,7 @@ honey-patch-demo/
 - 확인 결과: `encoding_results_fresh.md`(Windows 11, Python 3.14), `encoding_results_fresh_macos.md`(macOS, Python 3.15), `encoding_results_fresh_linux.md`(WSL Ubuntu 22.04, Python 3.10) — 모두 `results/` 아래
 - 세 환경 모두 **기대와 30/30 일치**합니다. 스크립트가 환경 속성을 먼저 확인해 그 환경의 기대값을 쓰기 때문입니다.
 - 어느 OS에서도 진짜 비밀이 ②③으로 새지는 않지만, **응답 코드가 달라져 재현 결과가 환경마다 다르게 보입니다.** OS별 경로 규칙 차이를 다루지 않기로 한 범위(명세상 미지원)로 기록합니다.
-- C2의 macOS 칸은 **실제 macOS에서 확인했습니다** (황은영 MacBook Air, `python3 cases/extra/before_after.py --with-fixed --label macos` → `results/before_after_macos.md`). ※ 이 결과 파일은 **아직 저장소에 올라오지 않았습니다** (14주차 점검 기준). 확인 내용은 `docs/ai_usage_log.md` 이수빈 11/26 기록에 있습니다. macOS가 아닌 환경에서는 C2 비교가 자동으로 건너뛰어집니다 (`before_after.md`는 Windows 실행분이며, 이 파일 안에서는 C2를 `C1-②`·`C1-③`으로 적습니다).
+- C2의 macOS 칸은 **실제 macOS에서 확인했습니다** (황은영 MacBook Air, `python3 cases/extra/before_after.py --with-fixed --label macos` → [`results/before_after_macos.md`](results/before_after_macos.md), 14주차에 같은 명령으로 다시 실행해 올림: 버그 3건 모두 수정 전 재현·수정 후 명세대로, 고정 사례 9/9). macOS가 아닌 환경에서는 C2 비교가 자동으로 건너뛰어집니다 (`before_after.md`는 Windows 실행분이며, 이 파일 안에서는 C2를 `C1-②`·`C1-③`으로 적습니다).
 - 위 차이는 3-6절 반례 표의 C8(명세상 미지원)입니다.
 - Linux의 `../SECRET/PASSWORDS.TXT`에서는 ②가 403, ③이 404로 **갈립니다.** 대문자 이름에 맞는 가짜 파일이 미끼 폴더에 없기 때문이며, 8절의 "미끼 파일이 없는 경로"와 같은 문제입니다.
 
@@ -429,7 +432,7 @@ honey-patch-demo/
 | 실험 2: 가짜 파일 수(10/100/1000개)에 따른 응답 시간 | 계획·스크립트·예비 측정 완료 (윤아란, `docs/experiment_plan.md`, `experiments/bench.py`). 예비 결과는 조건 간 차이가 라운드 간 흔들림보다 작아 "차이 없음". **본 측정은 14주차에 최신 커밋으로 다시 실행** |
 | 새 폴더에 clone 후 README대로 재현 | 완료 (이수빈, 14주차 폴더 정리 후). 결과는 아래 "저장소 점검 기록" |
 | 민감정보 점검 | 완료 (이수빈). 결과 파일 속 PC 사용자 이름이 든 절대 경로를 `<REPO>`로 가림. 아래 "저장소 점검 기록" |
-| macOS 전·후 결과 파일 | **남음** — `results/before_after_macos.md`를 황은영 PC에서 올려야 함 |
+| macOS 전·후 결과 파일 | 완료 — `results/before_after_macos.md` (황은영 MacBook Air, Python 3.15.2) |
 
 ### 저장소 점검 기록 (14주차)
 
